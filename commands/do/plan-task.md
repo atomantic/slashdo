@@ -41,12 +41,12 @@ accept either `--flag=value` or `--flag value`. Order is free.
   Labels are created if missing (idempotent) exactly as in
   [lib/plan-issue-setup.md](../../lib/plan-issue-setup.md) "Label creation".
 - **`--model <tier>`** / **`--effort <level>`** — set the issue's **dispatch hint**
-  yourself instead of letting Phase 4 infer it: `<tier>` is `light`, `medium` or
-  `heavy`; `<level>` is `low`, `medium`, `high`, `xhigh` or `max` (see
+  yourself instead of letting Phase 4 infer it: `<tier>` is `light`, `medium`,
+  `heavy` or `ultra`; `<level>` is `low`, `medium`, `high`, `xhigh` or `max` (see
   [lib/plan-issue-setup.md](../../lib/plan-issue-setup.md) "The dispatch hint"). A
   typed value wins for its axis and is not questioned at the gate; the other axis is
   still inferred. `none` suppresses an axis: no label, no inference. Reject anything
-  else with `--model must be one of light, medium, heavy, none (got: {value}).` /
+  else with `--model must be one of light, medium, heavy, ultra, none (got: {value}).` /
   `--effort must be one of low, medium, high, xhigh, max, none (got: {value}).`
 - **`--enhance-with <list>`** — after the draft is written, pass it through an
   **ordered pipeline of enhancement agents** (Phase 3.5), each refining the previous

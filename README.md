@@ -181,7 +181,7 @@ Every `/do:better` flag works here — `--interactive`, `--scan-only`, `--no-mer
 |:---|:---|:---|
 | `codex` | Codex CLI, headless, local | yes |
 | `claude` | Claude Code CLI, headless, local | yes |
-| `agy` | Antigravity CLI (`agy` binary; aliases `gemini`, `antigravity`) | yes |
+| `agy` | Antigravity CLI (`agy` binary; aliases `gemini`, `antigravity`). Sign agy in with a Gemini API key or Google Cloud project: Google's terms allow suspending accounts whose personal login is driven by other tools, and the loop warns when it detects one | yes |
 | `grok` | Grok CLI, headless, local | yes |
 | `pi` | Pi CLI, tool-free with the complete diff inlined — review-only | yes |
 | `cursor` | Cursor Agent CLI, headless (`cursor-agent`, alias `cursor`) | yes |
@@ -269,7 +269,7 @@ slashdo tracks todo items in your project's issue tracker — GitHub or GitLab, 
 
 **`/do:next` is label-agnostic by default** — `--issues-label` scopes the commands that *file or triage* plan items, but a bare `/do:next` claims the oldest open issue regardless of label. Pass `--issues-label <name>` (or save it) to restrict auto-pick to a curated queue.
 
-**Dispatch hints (`model:` + `effort:`)** let issues carry a recommendation for how to run the work; `/do:plan-task` infers them, `/do:next --model`/`--effort` filter the queue, and `--swarm[=N]` dispatches each worker at its own issue's tier (default 3 agents, clamped `1..6`) — name the issues yourself with `--swarm #12 #14 #15`. GitLab writes them as scoped labels (`model::light`, double-colon). See [docs/work-tracking.md](docs/work-tracking.md) for the full rationale, the epic-aware claiming rule, and swarm's scheduling/wave behavior.
+**Dispatch hints (`model:` + `effort:`)** let issues carry a recommendation for how to run the work; `/do:plan-task` infers them, `/do:next --model`/`--effort` filter the queue, and `--swarm[=N]` dispatches each worker at its own issue's tier (default 3 agents, clamped `1..6`) — name the issues yourself with `--swarm #12 #14 #15`. GitLab writes them as scoped labels (`model::light`, double-colon). See [docs/work-tracking.md](docs/work-tracking.md) for the full rationale, the epic-aware claiming rule, and swarm's scheduling behavior.
 
 ## Configuration (`/do:config`)
 
