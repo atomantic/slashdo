@@ -2,23 +2,9 @@
 
 Prompt-driven reviewer (the Antigravity CLI, successor to the Gemini CLI); always review-only. Binary `agy`. Effort is a model **variant**, never `--effort`.
 
-### Sign-in check (pre-flight)
+### Terms boundary
 
-Google's Antigravity terms treat driving a consumer (personal Google account) Antigravity login from third-party software, which includes this loop launching agy from another agent, as grounds for suspending the Google account; its FAQ calls wrapping `agy -p` in another agent unsupported on consumer plans. The documented automation routes are a Gemini API key, Application Default Credentials, or a Google Cloud / Gemini Enterprise project. Check which one agy will use, once, before the first launch:
-
-```bash
-if [ "$REVIEW_AGENT" = agy ] && [ -z "$AGY_AUTH_CHECKED" ]; then
-  AGY_SETTINGS="$HOME/.gemini/antigravity-cli/settings.json"
-  case "$(printf %s "${AGY_ADC_AUTH:-}" | tr '[:upper:]' '[:lower:]')" in 1|true|yes|on) AGY_AUTH=adc ;; *)
-    if [ -f "$AGY_SETTINGS" ] && grep -Eq '"type"[[:space:]]*:[[:space:]]*"(oauth-business|agent-platform|gemini-api-key)"' "$AGY_SETTINGS"; then AGY_AUTH=cloud
-    elif [ -f "$AGY_SETTINGS" ] && grep -Eq '"modelProvider"[[:space:]]*:[[:space:]]*"gemini"' "$AGY_SETTINGS"; then AGY_AUTH=api-key
-    else AGY_AUTH=personal-oauth; fi ;;
-  esac
-  printf 'agy sign-in: %s\n' "$AGY_AUTH"
-fi
-```
-
-On `personal-oauth`, still run the review (the user chose this reviewer; never block it), but print this warning before the launch and repeat it in the run summary: `agy is signed in with a personal Google account. Google's Antigravity terms allow suspending accounts whose personal login is driven by other software. Switch agy to a Gemini API key ("modelProvider": "gemini" in ~/.gemini/antigravity-cli/settings.json plus GEMINI_API_KEY; the env var alone has no effect), AGY_ADC_AUTH=true, or a Google Cloud project.` Set `AGY_AUTH_CHECKED=1` with `AGY_AUTH` at the top of later launch commands so the check runs once.
+Google's Antigravity terms (clause 6) allow running the unmodified agy harness through its supported interfaces, including headless `agy -p` called from another harness, which is what this loop does. They forbid using agy's OAuth tokens or entitlements directly in other software, modifying the runtime or using it as a raw model proxy, and pooling one entitlement across users. So launch only the installed `agy` binary, unmodified, with its own sign-in. Never read, copy or forward its stored credentials.
 
 ### Model pin (pre-flight)
 
