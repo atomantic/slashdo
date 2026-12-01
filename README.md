@@ -181,7 +181,7 @@ Every `/do:better` flag works here — `--interactive`, `--scan-only`, `--no-mer
 |:---|:---|:---|
 | `codex` | Codex CLI, headless, local | yes |
 | `claude` | Claude Code CLI, headless, local | yes |
-| `agy` | Antigravity CLI (`agy` binary; aliases `gemini`, `antigravity`). Sign agy in with a Gemini API key or Google Cloud project: Google's terms allow suspending accounts whose personal login is driven by other tools, and the loop warns when it detects one | yes |
+| `agy` | Antigravity CLI (`agy` binary; aliases `gemini`, `antigravity`) | yes |
 | `grok` | Grok CLI, headless, local | yes |
 | `pi` | Pi CLI, tool-free with the complete diff inlined — review-only | yes |
 | `cursor` | Cursor Agent CLI, headless (`cursor-agent`, alias `cursor`) | yes |
