@@ -377,7 +377,7 @@ cd "${WORKTREE}" && git fetch origin "${DEFAULT_BRANCH}" && \
   { git diff --quiet "HEAD...origin/${DEFAULT_BRANCH}" -- "$CHANGELOG_FILE" || git rebase "origin/${DEFAULT_BRANCH}"; }
 ```
 
-**Conflict rule — deletions win.** Resolve a changelog conflict so that a line removed on either side stays removed, and keep additions from both. Then `git add` the specific resolved files and continue: `git rebase --continue` here, `git commit --no-edit` after a Phase 6 merge re-sync; `git add -A` or `git add .` while paths are still unmerged would stage raw conflict markers. Phase 6's re-sync uses the same rule.
+**Conflict rule — deletions win.** Resolve a changelog conflict so that a line removed on either side stays removed, and keep additions from both. Then `git add` the specific resolved files and continue: `GIT_EDITOR=true git rebase --continue` here (a headless run has no editor to open), `git commit --no-edit` after a Phase 6 merge re-sync; `git add -A` or `git add .` while paths are still unmerged would stage raw conflict markers. Phase 6's re-sync uses the same rule.
 
 Then write the entry and commit it in the project's commit style (fallback subject: `docs([issue-<num>]): log issue #<num>`), or fold it into the implementation commit where the project prefers one commit per change. `{CHANGELOG_FILE}` is the file you wrote:
 
@@ -435,7 +435,7 @@ cd "${WORKTREE}" && git fetch origin "${DEFAULT_BRANCH}" && \
   fi
 ```
 
-**If that rebase or merge reports a conflict**, stop and resolve it by hand under Phase 5's deletions-win rule (and its warning about `git add -A` while paths are unmerged), running `git rebase --continue` after each resolved rebase stop. Push and merge only once `git status` shows no unmerged paths; a rebase finished by hand still needs the leased push above, with the lease on the pre-rebase head (`git rev-parse ORIG_HEAD` right after the rebase completes).
+**If that rebase or merge reports a conflict**, stop and resolve it by hand under Phase 5's deletions-win rule (and its warning about `git add -A` while paths are unmerged), running `GIT_EDITOR=true git rebase --continue` after each resolved rebase stop. Push and merge only once `git status` shows no unmerged paths; a rebase finished by hand still needs the leased push above, with the lease on the pre-rebase head (`git rev-parse ORIG_HEAD` right after the rebase completes).
 
 **Merge through the shared merge gate**, only once the review gate passed and the tree has no conflicts. `/do:pr` ran with `--no-merge`, so no CI gate has run, and the gate's push publishes a new SHA whose checks have not started: its wait mode pushes, waits on the required checks and then merges, with its own no-checks and flake handling. Run it from inside `${WORKTREE}` with these inputs: `{PR}` is the PR/MR number, `{GIT}` is `git`, `{MODE}` is `wait`, `{LINKED_WORKTREE}` is `1`, and `{MERGE_METHOD}` is the `MERGE_METHOD` from Parse Arguments, or the method the re-sync resolved (it may be unset when no re-sync ran). **Skip the remote delete in the gate's step 5; Phase 7 owns it**, because Phase 7 must delete the local branch first (`git branch -d` checks the branch against its remote-tracking ref). On GitLab the gate's merge already removes the source branch, and Phase 7 treats an already-gone remote ref as success:
 
