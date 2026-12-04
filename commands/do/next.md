@@ -422,8 +422,9 @@ DEFAULT_BRANCH="$(git -C "${WORKTREE}" symbolic-ref --quiet --short refs/remotes
 cd "${WORKTREE}" && git fetch origin "${DEFAULT_BRANCH}" && \
   if [ -n "$(comm -12 <(git diff --name-only "HEAD...origin/${DEFAULT_BRANCH}" | sort) <(git diff --name-only "origin/${DEFAULT_BRANCH}...HEAD" | sort))" ]; then
     if [ "$MERGE_METHOD" = rebase ]; then
-      # The lease names the head this run last published, so it never overwrites a push it has not seen.
-      PUBLISHED_HEAD="$(git rev-parse "origin/next/${SLUG}")"
+      # The lease names this worktree's own HEAD (the head this run published), not the remote-tracking ref,
+      # which a later fetch can advance past a push this run never saw; the push then fails instead of overwriting it.
+      PUBLISHED_HEAD="$(git rev-parse HEAD)"
       git rebase "origin/${DEFAULT_BRANCH}" && \
         git push --force-with-lease="refs/heads/next/${SLUG}:${PUBLISHED_HEAD}" origin "HEAD:refs/heads/next/${SLUG}"
     else
@@ -434,7 +435,7 @@ cd "${WORKTREE}" && git fetch origin "${DEFAULT_BRANCH}" && \
   fi
 ```
 
-**If that rebase or merge reports a conflict**, stop and resolve it by hand under Phase 5's deletions-win rule (and its warning about `git add -A` while paths are unmerged), running `git rebase --continue` after each resolved rebase stop. Push and merge only once `git status` shows no unmerged paths; a rebase finished by hand still needs the leased push above.
+**If that rebase or merge reports a conflict**, stop and resolve it by hand under Phase 5's deletions-win rule (and its warning about `git add -A` while paths are unmerged), running `git rebase --continue` after each resolved rebase stop. Push and merge only once `git status` shows no unmerged paths; a rebase finished by hand still needs the leased push above, with the lease on the pre-rebase head (`git rev-parse ORIG_HEAD` right after the rebase completes).
 
 **Merge through the shared merge gate**, only once the review gate passed and the tree has no conflicts. `/do:pr` ran with `--no-merge`, so no CI gate has run, and the gate's push publishes a new SHA whose checks have not started: its wait mode pushes, waits on the required checks and then merges, with its own no-checks and flake handling. Run it from inside `${WORKTREE}` with these inputs: `{PR}` is the PR/MR number, `{GIT}` is `git`, `{MODE}` is `wait`, `{LINKED_WORKTREE}` is `1`, and `{MERGE_METHOD}` is the `MERGE_METHOD` from Parse Arguments, or the method the re-sync resolved (it may be unset when no re-sync ran). **Skip the remote delete in the gate's step 5; Phase 7 owns it**, because Phase 7 must delete the local branch first (`git branch -d` checks the branch against its remote-tracking ref). On GitLab the gate's merge already removes the source branch, and Phase 7 treats an already-gone remote ref as success:
 
