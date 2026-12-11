@@ -81,6 +81,10 @@ for (const owner of ['base', 'fork']) {
     git('config', 'remote.author.pushurl', 'git@example.invalid:another/project.git');
     assert.throws(() => review('push', tested));
     git('config', '--unset', 'remote.author.pushurl');
+    git('config', 'remote.author.pushurl', 'git@example.invalid:' + repo + '.git');
+    git('config', 'url.git@elsewhere.invalid:.pushInsteadOf', 'git@example.invalid:');
+    assert.throws(() => review('push', tested), 'literal push URL would be redirected');
+    git('config', '--unset', 'url.git@elsewhere.invalid:.pushInsteadOf');
     assert.throws(() => review('push', sha));
     assert.equal(tip('topic'), sha);
     review('push', tested);

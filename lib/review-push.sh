@@ -21,9 +21,11 @@ case "${url%.git}" in
   "https://$host/$repo"|"git@$host:$repo"|"ssh://git@$host/$repo") ;;
   *) echo "Unverified PR push destination" >&2; exit 1 ;;
 esac
-# Verify raw URLs too, including pushInsteadOf rewrites.
-effective=$(git -c "remote.slashdo-check.url=$url" remote get-url --push --all slashdo-check)
-[ "$effective" = "$url" ] || exit 1
+# Check how Git resolves the literal URL for both ls-remote and push. Some Git
+# versions omit command-scoped remotes from get-url, but list them in remote -v.
+effective=$(LC_ALL=C git -c "remote.slashdo-check.url=$url" remote -v |
+  awk -F '\t' '$1 == "slashdo-check" {print $2}')
+[ "$effective" = "$(printf '%s (fetch)\n%s (push)' "$url" "$url")" ] || exit 1
 head=$(git rev-parse HEAD)
 tip() {
   git ls-remote --exit-code --refs "$url" "$ref" | cut -f1
