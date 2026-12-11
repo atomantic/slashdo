@@ -291,7 +291,7 @@ it back once more. Print `PRE_CLAIM_STATUS` and carry it for `release_marker`:
 
 ```bash
 ISSUE_NUM="<KEY>"; SLUG="issue-${ISSUE_NUM}"
-retract() { git push origin --delete "next/${SLUG}" 2>/dev/null || true; }
+retract() { echo "Run the Phase 7 abandoned-claim cleanup with the recorded claim SHA."; }
 J="$(jira issue view "$ISSUE_NUM" --raw)" && PRE_CLAIM_STATUS="$(printf '%s' "$J" | jq -er '.fields.status.name')" \
   || { echo "Could not read $ISSUE_NUM — aborting."; retract; exit 1; }
 HOLDER="$(printf '%s' "$J" | jq -r '.fields.assignee.displayName // ""')"

@@ -1,5 +1,5 @@
 ---
-description: Automated audit/triage of your GitHub/GitLab issue tracker or Jira project — close completed issues, suggest new work, keep the backlog lean (migrates a legacy PLAN.md once)
+description: Triage a tracker, close completed issues and file new work. Use --interactive to review decisions.
 argument-hint: "[--interactive] [--issues-label <name>]"
 ---
 

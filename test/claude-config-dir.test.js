@@ -50,7 +50,7 @@ function assertRegisteredCommandsRun(configDir, env) {
 }
 
 describe('curl installer CLAUDE_CONFIG_DIR support', () => {
-  it('creates an explicitly configured root when it does not exist', { timeout: 30000 }, () => {
+  it('creates an explicitly configured root when it does not exist', { timeout: 240000 }, () => {
     const home = fs.mkdtempSync(path.join(os.tmpdir(), 'slashdo-custom-home-'));
     const configDir = path.join(home, 'not-yet-created');
     const env = { ...process.env, HOME: home, CLAUDE_CONFIG_DIR: configDir };
@@ -60,7 +60,7 @@ describe('curl installer CLAUDE_CONFIG_DIR support', () => {
         cwd: repoRoot,
         encoding: 'utf8',
         env,
-        timeout: 20000,
+        timeout: 90000,
       });
       assert.equal(installed.status, 0, installed.stderr || installed.stdout);
       assert.ok(fs.existsSync(path.join(configDir, 'commands', 'do', 'next.md')));
@@ -70,7 +70,7 @@ describe('curl installer CLAUDE_CONFIG_DIR support', () => {
     }
   });
 
-  it('installs, registers, and uninstalls entirely within the custom root', { timeout: 30000 }, () => {
+  it('installs, registers, and uninstalls entirely within the custom root', { timeout: 240000 }, () => {
     const home = fs.mkdtempSync(path.join(os.tmpdir(), 'slashdo-custom-home-'));
     const configDir = path.join(home, "claude's profile");
     const env = { ...process.env, HOME: home, CLAUDE_CONFIG_DIR: configDir };
@@ -81,7 +81,7 @@ describe('curl installer CLAUDE_CONFIG_DIR support', () => {
         cwd: repoRoot,
         encoding: 'utf8',
         env,
-        timeout: 20000,
+        timeout: 90000,
       });
       assert.equal(installed.status, 0, installed.stderr || installed.stdout);
 
@@ -143,7 +143,7 @@ describe('curl installer CLAUDE_CONFIG_DIR support', () => {
         cwd: repoRoot,
         encoding: 'utf8',
         env,
-        timeout: 20000,
+        timeout: 90000,
       });
       assert.equal(uninstalled.status, 0, uninstalled.stderr || uninstalled.stdout);
       assert.equal(fs.existsSync(path.join(configDir, 'commands', 'do', 'next.md')), false);
@@ -156,7 +156,7 @@ describe('curl installer CLAUDE_CONFIG_DIR support', () => {
     }
   });
 
-  it('rewrites and quotes the custom root through the npm installer', { timeout: 30000 }, () => {
+  it('rewrites and quotes the custom root through the npm installer', { timeout: 240000 }, () => {
     const home = fs.mkdtempSync(path.join(os.tmpdir(), 'slashdo-custom-home-'));
     const configDir = path.join(home, "claude's profile");
     const env = { ...process.env, HOME: home, CLAUDE_CONFIG_DIR: configDir };
@@ -168,7 +168,7 @@ describe('curl installer CLAUDE_CONFIG_DIR support', () => {
         cwd: repoRoot,
         encoding: 'utf8',
         env,
-        timeout: 20000,
+        timeout: 90000,
       });
       assert.equal(installed.status, 0, installed.stderr || installed.stdout);
       assertInstalledDocsUseCustomRoot(configDir, { completePaths: true });

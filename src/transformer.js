@@ -547,6 +547,12 @@ function transformCommand(content, env, sourceLibDir, relPath, opts = {}) {
   // and the Agent Skills SKILL.md format used by Antigravity and Codex). The
   // legacy Gemini CLI's TOML headers were dropped when Gemini became the
   // Antigravity CLI (agy), which uses Agent Skills instead.
+  // Keep native usage hints outside Codex's narrower header schema.
+  if (env.argumentHintInBody && 'argument-hint' in outFrontmatter) {
+    const { 'argument-hint': hint, ...rest } = outFrontmatter;
+    outFrontmatter = rest;
+    if (hint) transformedBody = 'Arguments: `' + hint + '`\n\n' + transformedBody;
+  }
   const header = toYamlFrontmatter(outFrontmatter);
 
   return header + '\n' + transformedBody;

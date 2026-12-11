@@ -98,6 +98,7 @@ const ENVIRONMENTS = {
   },
   codex: {
     name: 'Codex',
+    argumentHintInBody: true,
     commandsDir: path.join(HOME, '.codex', 'skills'),
     libDir: null,
     hooksDir: null,

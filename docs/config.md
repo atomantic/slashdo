@@ -47,7 +47,7 @@ Teams that reserve approval for humans can save:
 These store `defaults.approve=false` globally or for one project. The normal
 precedence applies: explicit `--approve`/`--no-approve` → project → global →
 built-in `true`. `--unset approve` removes the chosen scope's preference.
-`--draft` always publishes nothing, and local branch reviews never approve.
+Hosted reviews take project defaults and review policy from the target revision. `--draft` prepares an unpublished hosted review payload. `--report-only` returns findings without editing, committing, publishing or invoking external reviewers, locally or on a hosted change. Local branch reviews never approve.
 An approval does not bypass protected-branch rules, other required approvers,
 or CI. Trusted project policy remains binding.
 

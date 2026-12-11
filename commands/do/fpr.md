@@ -88,7 +88,7 @@ Follow what they say in the steps below; they take precedence over this command'
 
 1. **If on the fork's default branch, create a feature branch first** (`{CURRENT_BRANCH}` equals `{FORK_DEFAULT_BRANCH}`), named per upstream's branch convention, else for the change (e.g. `git checkout -b fix/<short-description>`), so the PR doesn't tie up the fork's default branch. Update `{CURRENT_BRANCH}` and print the new flow.
 
-2. **Identify changes to commit**: run `git status` and `git diff --stat`. If there are no changes and no unpushed commits, tell the user and stop. Add files by name rather than `git add -A` / `git add .`, which sweep in unrelated files.
+2. **Identify changes to commit**: run `git status` and `git diff --stat`. If clean, compare `upstream/{UPSTREAM_DEFAULT_BRANCH}...HEAD` with `git diff --quiet` (0 means empty, 1 means changed, any other result is an error). Stop on an empty diff. A changed branch already pushed to the fork still needs an upstream PR. Skip the commit when clean and skip the initial push when the fork ref already equals HEAD. Add files by name rather than `git add -A` / `git add .`, which sweep in unrelated files.
 
 3. **Commit** following upstream's commit rules. Where upstream states none, these are the fallback (and write no changelog entry unless upstream asks contributors for one):
 
@@ -124,7 +124,7 @@ Review preferences to apply to each file:
 
 ## Open the {CR_NOUN}
 
-Create a cross-fork PR (GitHub) or MR (GitLab) targeting the upstream repo.
+First check for an existing open PR/MR on the upstream project matching the exact fork project, source branch and target branch. Reuse its URL if present. Stop on an inconclusive lookup. Otherwise create a cross-fork PR (GitHub) or MR (GitLab) targeting the upstream repo.
 
 On **GitHub**:
 

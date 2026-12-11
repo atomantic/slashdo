@@ -1,5 +1,5 @@
 ---
-description: Scan codebase to infer project goals and generate GOALS.md, or a detailed PRD.md with --prd (default: fully autonomous; use --interactive to review with user)
+description: Generate GOALS.md or a PRD with --prd. Refreshing goals can file tasks as tracker issues. Use --interactive for confirmation.
 argument-hint: "[--prd] [--interactive] [--refresh] [focus hint, e.g. 'just the CLI']"
 ---
 

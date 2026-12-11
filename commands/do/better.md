@@ -1,6 +1,6 @@
 ---
 description: Audit and remediate repository code in isolated worktrees, with per-category PRs, CI checks, and optional reviewer loops
-argument-hint: "[--interactive] [--scan-only] [--simplify-only] [--no-merge] [--review-with <agent>[,<agent>...]] [--review-iterations <n>] [--review-mode <series|parallel>] [--review-stop-on-findings|--review-stop-on-clean] [--reviewer-applies] [--strict|--nuclear] [--issues-label <name>] [path filter or focus areas]"
+argument-hint: "[--interactive] [--report-only|--scan-only] [--simplify-only] [--no-merge] [--review-with <agent>[,<agent>...]] [--review-iterations <n>] [--review-mode <series|parallel>] [--review-stop-on-findings|--review-stop-on-clean] [--reviewer-applies] [--strict|--nuclear] [--issues-label <name>] [path filter or focus areas]"
 ---
 
 # Better — Audit and remediate
@@ -16,6 +16,10 @@ Parse arguments and saved defaults before choosing phases. Explicit flags overri
 Only with `--simplify-only` / `--refactor-only`, read the scope, finding gates, per-phase overrides, and hard behavior-preservation contract before discovery. It implies strict mode and skips test enhancement.
 
 !read lib/better-simplify.md
+
+Only for `--report-only`, follow this terminal path using the applicable discovery and audit references below. It replaces the normal workflow including tracker setup. Return the report and stop.
+
+!read lib/report-only.md
 
 ## Workflow
 

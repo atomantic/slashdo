@@ -8,22 +8,13 @@ Re-install slashdo commands from the latest published npm version.
 
 ## Steps
 
-1. **Record the installed version**: Read `~/.claude/.slashdo-version` before running the installer (it gets overwritten in the next step). Treat a missing file as "none installed".
+1. Read `~/.claude/.slashdo-version` if available. A missing marker means the installed version is unknown. Identify this environment (claude, opencode, codex, antigravity or grok).
+2. Check `command -v npx` directly. When available, resolve the latest version with `npm view slash-do version` if npm is present. Run `npx slash-do@<resolved-version> --env <environment>`, using `@latest` if lookup is unavailable. Stop on installer failure. Pass through its output.
+3. Without npx, Codex, Grok and Antigravity require Node.js with npx. Report that requirement and stop without running curl. Only for Claude Code or OpenCode, use the source installer below. It updates all detected supported environments from main and may leave the version marker unchanged. Report its scope and distinguish a source install from verified npm publication.
 
-2. **Run the installer**: If `command -v npm` finds npm, run:
    ```bash
-   npx slash-do@latest
-   ```
-   Otherwise (the curl installer does not require npm), run:
-   ```bash
+   set -o pipefail
    curl -fsSL https://raw.githubusercontent.com/atomantic/slashdo/main/install.sh | bash
    ```
-   The installer itself prints the new/updated/unchanged command counts — do not recompute or restate that summary.
 
-3. **Report**: Print the version recorded in step 1, the new version (read `~/.claude/.slashdo-version` again), and pass through the installer's own output.
-
-## Notes
-
-- This command wraps `npx slash-do@latest`, or `install.sh` when npm is unavailable
-- It always pulls the latest published version
-- Your existing commands that are not managed by slashdo are never touched
+4. Read `~/.claude/.slashdo-version` again. For npm installs require a nonempty marker matching the requested version before claiming success. If latest was unresolved, report the actual installed version and that latest is unverified. For source installs report the installer outcome and any unverified version explicitly.

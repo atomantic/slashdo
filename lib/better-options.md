@@ -5,15 +5,18 @@ Parse `$ARGUMENTS` before discovery. Record explicit flags separately so saved d
 | Option | Effect |
 |---|---|
 | `--interactive` | Enable decision prompts only with a human available; default autonomous. |
+| `--report-only` | Return findings inline without edits, tracker writes or publication. Mutually exclusive with `--scan-only`. |
 | `--scan-only` | Stop after planning; no worktree, code changes, or PRs. File every surviving finding as an issue before exit. |
 | `--simplify-only`, `--refactor-only` | Set `SIMPLIFY_ONLY=true` and `STRICT_MODE=true`; use the simplify contract. |
 | `--strict`, `--nuclear` | Set `STRICT_MODE=true`; structural blocker findings become CRITICAL. |
-| `--no-merge` | Stop publication after PR creation; skip CI/review/merge, then safely finalize and restore the stash. |
+| `--no-merge` | Stop publication after PR creation; skip CI/review/merge, then safely finalize without touching local edits. |
 | `--issues` | Deprecated no-op; print once: `--issues is now the default (PLAN.md mode was removed); the flag can be dropped.` |
 | `--no-issues` | Abort: `--no-issues is no longer supported: PLAN.md mode was removed. slashdo records work only in the project's issue tracker.` |
 | `--issues-label <name>` | Set `PLAN_LABEL`; otherwise the saved `issues-label` key, then `plan`. |
 | `--reviewer-applies` | `REVIEWER_APPLIES=true`; the `codex` pass lets that CLI apply fixes (the only verified write-isolated profile); the loop keeps every other reviewer review-only. |
 | Paths / focus areas | Restrict every audit and remediation phase to the requested scope. |
+
+With `--report-only` set `REPORT_ONLY=true`, reject explicit reviewer or editing options and skip all saved defaults and review sections below. Use no reviewers. Preserve explicit audit scope and strictness and return to the caller.
 
 ## Saved defaults
 

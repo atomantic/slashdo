@@ -1,6 +1,6 @@
 ---
 description: SwiftUI DevSecOps audit, remediation, test enhancement, per-category PRs, CI verification, and an optional multi-reviewer review loop with worktree isolation — optimized for multi-platform Swift/SwiftUI apps (iOS, macOS, watchOS, tvOS, visionOS)
-argument-hint: "[--interactive] [--scan-only] [--no-merge] [--review-with <agent>[,<agent>...]] [--review-iterations <n>] [--review-mode <series|parallel>] [--review-stop-on-findings|--review-stop-on-clean] [--reviewer-applies] [--issues-label <name>] [path filter or focus areas]"
+argument-hint: "[--interactive] [--report-only|--scan-only] [--no-merge] [--review-with <agent>[,<agent>...]] [--review-iterations <n>] [--review-mode <series|parallel>] [--review-stop-on-findings|--review-stop-on-clean] [--reviewer-applies] [--issues-label <name>] [path filter or focus areas]"
 ---
 
 # Better Swift — Unified DevSecOps Pipeline for SwiftUI Apps
@@ -20,6 +20,10 @@ Parse arguments and saved defaults through the shared options contract:
 Read the Swift caller inputs before entering the workflow. Their phase-labelled sections are data and deltas for the shared partials, not forked phase procedures:
 
 !read lib/swift-pipeline-inputs.md
+
+Only for `--report-only`, follow this terminal path using the applicable discovery and audit references below. It replaces the normal workflow including tracker setup. Return the report and stop.
+
+!read lib/report-only.md
 
 Read the shared spool/filer contract once, before Phase 1 touches the spool or tracker:
 

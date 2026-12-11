@@ -35,7 +35,7 @@ Collect targets into an ordered list `TARGETS`, **in this order**: **(1) expand*
   - **Batch membership.** **No target** → swarm auto-picks the first `SWARM_N` independent eligible issues (Phase A). **Two or more targets** (`--swarm #12 #14 #15`, `--swarm 12,14,15`) → that list **is** the batch, in the order given — a deliberate cherry-pick that bypasses the auto-pick skips exactly as a single explicit `#<num>` does (Phase A). **One target** (`--swarm #12`) → run the single-issue flow and say so.
   - **Concurrency (`SWARM_N`).** Bare `--swarm` resolves `SWARM_N=3` in **both** cases (a bare flag never raises concurrency because you named more issues); `--swarm=<N>` sets it, **clamped to `1..6`** (state the clamp). A batch bigger than `SWARM_N` runs as a **rolling pool**: the next issue starts whenever a running one finishes (Phase B).
   - **Count vs. target disambiguation.** `--swarm=<N>` (attached) is always the count. Space-separated `--swarm <N>` consumes the next token as the count **only when** it is a bare integer **in `1..6`** with no `#` or comma **and** it is the *only* target token — so `--swarm 3` is three agents, while `--swarm #12 #14`, `--swarm 12,14`, and `--swarm 12 14` are two-issue batches, and `--swarm 12` is **issue 12** (a lone integer above 6 is far likelier an issue number). Say which reading you took, and note that `--swarm=12` is how to ask for a count that gets clamped.
-- **`--plan`** — before writing code, enter an **interactive plan-mode session** (Phase 3.5): present a written plan, surface open questions, get explicit approval. Runs *after* the worktree is claimed. Rejection routes to Phase 7 cleanup like a Phase 3 skip. **Ignored in `--swarm` mode when more than one issue actually runs** (state the skip); honored when swarm degenerates to the single-issue flow.
+- **`--plan`** — before writing code, enter an **interactive plan-mode session** (Phase 3.5): present a written plan, surface open questions, get explicit approval. Runs *after* the worktree is claimed. Rejection routes to Phase 7 cleanup like a Phase 3 skip. Reject `--plan` with a named batch or automatic swarm before preflight, reservation, claim or issue update. Interactive planning requires one explicit issue or non-swarm operation. A single explicit target follows the single-issue flow.
 - **`--review-with` / `--review-iterations` / `--review-mode` / `--review-stop-on-findings` / `--review-stop-on-clean` / `--reviewer-applies`** — passed through unchanged to `/do:pr` in Phase 6, which owns the review and ship machinery and their grammar. With neither `--review-with` nor `--no-review`, Phase 6 decides only whether the diff warrants a quality pass (`/simplify` or equivalent); it never picks an external reviewer, because `/do:pr` applies its own saved `--review-with` default, if any.
 - **`--no-review`** opts out of both the quality pass and the external pass. `/do:pr` has no such flag, so Phase 6 sends it `--review-with none` instead, which empties the reviewer list and skips any saved `review-with` default.
 
@@ -43,7 +43,7 @@ The **`--merge`** / **`--no-merge`** / **`--merge=<method>`** / **`--merge-metho
 - **Enable:** `--merge` (the default) resolves `MERGE_ENABLED=true`. If both `--merge` and `--no-merge` appear, directly or through `--merge=<method>`, abort with `--merge and --no-merge cannot be combined`.
 - **Disable:** `--no-merge` resolves `MERGE_ENABLED=false`: stop right after Phase 6 opens the PR, leave the worktree and the assignee + `in-progress` claim in place, skip Phase 7, and reuse the `dirty`/`inconclusive` stop path. With neither flag typed, resolve `MERGE_ENABLED` from the saved `merge` default, else the **built-in `true`**.
 - **Method:** `--merge=<method>` also enables merging and sets `MERGE_METHOD=<method>`; `--merge-method <method>` sets only `MERGE_METHOD`. `<method>` ∈ `squash`/`rebase`/`merge` (GitHub only — GitLab merges with the project's default method); reject other values with `--merge=<method> must be one of squash, rebase, merge (got: {value}).` / `--merge-method must be one of squash, rebase, merge (got: {value}).`, and conflicting pairs with `--merge=<method> and --merge-method specify conflicting methods ({first} vs {second})` (identical methods are fine). `MERGE_METHOD` resolves the same way regardless of origin through [lib/merge-gate.md](../../lib/merge-gate.md) step 1.
-- **Swarm:** ignore enable/disable; the orchestrator always attempts its own serialized merge in Phase C for every eligible result. `--merge=<method>` / `--merge-method` still resolve `MERGE_METHOD` for that Phase C merge.
+- **Swarm:** resolve the same `MERGE_ENABLED` and `MERGE_METHOD` once for the entire batch including retries and recovered PRs. With merging disabled, workers still open reviewed PRs. Leave claims and worktrees in place, and hold issues waiting for those merges.
 - **Any other `--flag`** not defined above aborts immediately, before any claim is made: `Unknown /do:next option: {flag}. Supported: --issues-label, --model, --effort, --self, --no-self, --collaborators, --no-collaborators, --trusted-authors, --swarm, --plan, --review-with, --review-iterations, --review-mode, --review-stop-on-findings, --review-stop-on-clean, --reviewer-applies, --no-review, --merge, --no-merge, --merge-method.`
 
 ## Conventions
@@ -277,15 +277,18 @@ git fetch origin "${DEFAULT_BRANCH}" && \
 git worktree add -b "next/${SLUG}" "${WORKTREE}" "origin/${DEFAULT_BRANCH}" && \
 cd "${WORKTREE}" && \
 pwd && \
+CLAIM_SHA="$(git rev-parse HEAD)" && \
 # Publish the claim atomically: with an empty lease the push succeeds only while the remote ref does not exist.
 if ! git push --force-with-lease="refs/heads/next/${SLUG}:" -u origin "next/${SLUG}:refs/heads/next/${SLUG}"; then
   echo "Could not publish next/${SLUG} (another run claimed it, or the push failed) — removing the local worktree and branch. Re-run /do:next."
-  echo "If next/${SLUG} exists on the remote and no other run is working the issue, delete that remote branch before re-running."
+  echo "Inspect the remote claim and its ownership before retrying."
   git -C "$REPO_ROOT" worktree remove --force "$WORKTREE" || echo "WARN: remove the worktree $WORKTREE manually."
   git -C "$REPO_ROOT" branch -D "next/${SLUG}" || echo "WARN: remove the local branch next/${SLUG} manually."
   exit 1
-fi
+fi && printf 'CLAIM_SHA=%s\n' "$CLAIM_SHA"
 ```
+
+Retain the printed `CLAIM_SHA` for abandoned-claim cleanup. On marker failure or yield, run the Phase 7 abandoned-claim procedure once from the main repo. Never repeat a successful retract.
 
 Check that `pwd` printed the worktree path. If it printed the main repo path, the worktree creation or the `cd` failed: stop and report it. If the repo's `CLAUDE.md` / `AGENTS.md` defines a post-`git worktree add` dependency-linking command (e.g. linking `node_modules` from `"$REPO_ROOT"` into `"$WORKTREE"` instead of running `npm install`), run it now before Phase 4 runs tests. Later snippets re-anchor per Conventions.
 
@@ -298,19 +301,19 @@ ISSUE_NUM="<picked-issue-number>"; SLUG="issue-${ISSUE_NUM}"; WORKTREE="../next-
 
 assign_me "$ISSUE_NUM" || {
   echo "Could not claim issue #$ISSUE_NUM (missing write access?) — aborting."
-  git push origin --delete "next/${SLUG}" 2>/dev/null || true
+  echo "Run the Phase 7 abandoned-claim cleanup with the recorded claim SHA."
   exit 1
 }
 
 ASSIGNEES="$(issue_assignees "$ISSUE_NUM")" || {
   echo "Could not read assignees for issue #$ISSUE_NUM — aborting."
-  git push origin --delete "next/${SLUG}" 2>/dev/null || true
+  echo "Run the Phase 7 abandoned-claim cleanup with the recorded claim SHA."
   exit 1
 }
 if printf '%s' "$ASSIGNEES" | tr ',' '\n' | grep -qvxF "$ME" || ! printf '%s' "$ASSIGNEES" | tr ',' '\n' | grep -qxF "$ME" ; then
   echo "Issue #$ISSUE_NUM assignee read-back: $ASSIGNEES — yielding."
   unassign_me "$ISSUE_NUM" 2>/dev/null || true
-  git push origin --delete "next/${SLUG}" 2>/dev/null || true
+  echo "Run the Phase 7 abandoned-claim cleanup with the recorded claim SHA."
   exit 1
 else
   label_ensure in-progress FFA500 "Claimed and being worked" 2>/dev/null || true
@@ -412,97 +415,12 @@ Say what you skipped and why ("Diff is 3 lines in one file; skipping the quality
 
 On `dirty`/`inconclusive`, or when `MERGE_ENABLED=false`, stop and leave the PR open: report the status (or that merging was skipped by request) and the PR URL, and do not run Phase 7, so the worktree, branch, assignee and `in-progress` marker stay for whoever finishes the work. To finish it later, name the issue: `/do:next #<num>` resumes it (see "Resuming your own stopped run").
 
-**Re-sync only if the base now overlaps this branch, then merge (only when the gate above passed).** Sibling claims can merge during a long review loop. Default-branch movement alone is not a reason to rewrite a ready branch or restart CI and review, but when the base-only commits touch a file this branch also changes (a shared changelog is the usual case; a stale one can resurrect lines siblings removed), integrate the base once more, the way the PR will merge: rebase when `MERGE_METHOD` is `rebase`, because GitHub refuses to rebase-merge a head that contains a merge commit (`This branch can't be rebased`), and merge the base in otherwise. On GitHub, when Parse Arguments left `MERGE_METHOD` unset, resolve it first with the merge gate's step 1 (below) and pass that value to the gate. Skip the re-sync when the two file lists below do not intersect:
+Only for single-issue delivery after merge intent and review gates pass, re-sync if necessary and perform the merge using this procedure:
 
-```bash
-# Re-declare (Conventions; `-C` since we're not cd'd here):
-SLUG="issue-<num>"; WORKTREE="../next-${SLUG}"; MERGE_METHOD="<resolved merge method; empty on GitLab>"
-DEFAULT_BRANCH="$(git -C "${WORKTREE}" symbolic-ref --quiet --short refs/remotes/origin/HEAD 2>/dev/null | sed 's@^origin/@@' || true)"
-[ -n "$DEFAULT_BRANCH" ] || DEFAULT_BRANCH="$(git -C "${WORKTREE}" remote show origin | sed -n 's/.*HEAD branch: //p')"
-cd "${WORKTREE}" && git fetch origin "${DEFAULT_BRANCH}" && \
-  if [ -n "$(comm -12 <(git diff --name-only "HEAD...origin/${DEFAULT_BRANCH}" | sort) <(git diff --name-only "origin/${DEFAULT_BRANCH}...HEAD" | sort))" ]; then
-    if [ "$MERGE_METHOD" = rebase ]; then
-      # The lease names this worktree's own HEAD (the head this run published), not the remote-tracking ref,
-      # which a later fetch can advance past a push this run never saw; the push then fails instead of overwriting it.
-      PUBLISHED_HEAD="$(git rev-parse HEAD)"
-      git rebase "origin/${DEFAULT_BRANCH}" && \
-        git push --force-with-lease="refs/heads/next/${SLUG}:${PUBLISHED_HEAD}" origin "HEAD:refs/heads/next/${SLUG}"
-    else
-      git merge --no-edit "origin/${DEFAULT_BRANCH}"
-    fi   # then rerun validation/required checks on the new HEAD
-  else
-    echo "base moved without touching this branch's files — keeping the validated HEAD"
-  fi
-```
-
-**If that rebase or merge reports a conflict**, stop and resolve it by hand under Phase 5's deletions-win rule (and its warning about `git add -A` while paths are unmerged), running `GIT_EDITOR=true git rebase --continue` after each resolved rebase stop. Push and merge only once `git status` shows no unmerged paths; a rebase finished by hand still needs the leased push above, with the lease on the pre-rebase head (`git rev-parse ORIG_HEAD` right after the rebase completes).
-
-**Merge through the shared merge gate**, only once the review gate passed and the tree has no conflicts. `/do:pr` ran with `--no-merge`, so no CI gate has run, and the gate's push publishes a new SHA whose checks have not started: its wait mode pushes, waits on the required checks and then merges, with its own no-checks and flake handling. Run it from inside `${WORKTREE}` with these inputs: `{PR}` is the PR/MR number, `{GIT}` is `git`, `{MODE}` is `wait`, `{LINKED_WORKTREE}` is `1`, and `{MERGE_METHOD}` is the `MERGE_METHOD` from Parse Arguments, or the method the re-sync resolved (it may be unset when no re-sync ran). **Skip the remote delete in the gate's step 5; Phase 7 owns it**, because Phase 7 must delete the local branch first (`git branch -d` checks the branch against its remote-tracking ref). On GitLab the gate's merge already removes the source branch, and Phase 7 treats an already-gone remote ref as success:
-
-!read lib/merge-gate.md
+!read lib/next-merge.md
 
 ## Phase 7: Clean up
 
-**If this run opened and merged a PR, confirm it actually merged before touching
-anything.** (A run that never opened one — a Phase 2 race hard-stop, a Phase 3 skip, or a
-Phase 3.5 reject — has no PR to read back: skip this gate entirely and go straight to the
-**Abandoned a claim** teardown below.) This phase removes the worktree first, so it relies on the merge gate's step 5 read-back. If that read-back returned anything other than **merged** (for example, a merge queue accepted the PR while it is still open), **run none of this phase** — leave the worktree, branch, issue, and `in-progress` marker exactly as they are, and report the PR as queued/left-open.
+Read for a confirmed merge or explicit abandoned-claim teardown only. Never clean up queued, unverified or open PRs:
 
-From the **main repo** (not the worktree), as a single Bash invocation, re-substituting the issue number and worktree path stashed in Phase 2:
-
-```bash
-SLUG="issue-<num>" && \
-WORKTREE="../next-${SLUG}" && \
-# Sync the default branch ref without switching the main repo's checkout.
-DEFAULT_BRANCH="$(git symbolic-ref --quiet --short refs/remotes/origin/HEAD 2>/dev/null | sed 's@^origin/@@' || true)" && \
-DEFAULT_BRANCH="${DEFAULT_BRANCH:-$(git remote show origin | sed -n 's/.*HEAD branch: //p')}" && \
-git worktree remove "${WORKTREE}" && \
-if [ "$(git branch --show-current)" = "${DEFAULT_BRANCH}" ]; then
-  git pull --ff-only --autostash
-else
-  git fetch origin "${DEFAULT_BRANCH}:${DEFAULT_BRANCH}" || {
-    echo "note: local ${DEFAULT_BRANCH} could not fast-forward (or is checked out elsewhere) — leaving it alone"
-    git fetch origin "${DEFAULT_BRANCH}"
-  }
-fi && \
-git branch -d "next/${SLUG}" && \
-if ! git push origin --delete "next/${SLUG}"; then
-  # An already-gone branch is success; every other failure blocks cleanup.
-  git ls-remote --exit-code --heads origin "next/${SLUG}" >/dev/null 2>&1; RC=$?
-  if [ "$RC" -eq 2 ]; then
-    echo "note: remote branch next/${SLUG} was already gone"
-  else
-    echo "ERROR: could not confirm next/${SLUG} is gone (ls-remote rc=$RC) — delete it manually"; false
-  fi
-fi
-```
-
-Each step is `&&`-gated and the remote delete runs last.
-
-**Abandoned a claim (Phase 2 abort/yield, Phase 3 skip, or Phase 3.5 reject — no PR, work discarded)?** The branch is unmerged, so `git branch -d` won't remove it. Retract the claim explicitly (force-delete local, delete remote) and **verify the remote retract landed** — Phase 2 published this branch, and a silently failed delete leaves a phantom claim that Phase 1's in-flight scan honours forever, with no local artifact to hint at it. From the main repo:
-
-```bash
-git worktree remove --force "${WORKTREE}"
-git branch -D "next/${SLUG}"
-if ! git push origin --delete "next/${SLUG}"; then
-  git ls-remote --exit-code --heads origin "next/${SLUG}" >/dev/null 2>&1; RC=$?
-  [ "$RC" -eq 2 ] || echo "ERROR: claim not retracted — delete next/${SLUG} manually (ls-remote rc=$RC)"
-fi
-```
-
-(Phase 2's marker-block abort and yield retract the remote branch inline and leave the local worktree and branch for this same teardown, run from the main repo. A failed claim push has already removed them.)
-
-**Confirm closed, then clear the marker — but only for a PR that actually merged.** Anything other than `MERGED`/`merged` on the read-back means nothing shipped — leave the issue open with its `in-progress` label and assignee, and report the PR as queued/left-open. For a merged PR, `Closes #<num>` auto-closes the issue on merge to the **default branch**. Verify with `issue_state <num>`; if the result is not closed, run `issue_close_note <num> "Shipped in PR #<PR_NUM>."`. Then run `label_rm "$ISSUE_NUM" in-progress 2>/dev/null || true`. Leave the assignee — it records who shipped it. **On a Jira tracker, a merged PR runs [lib/tracker-jira.md](../../lib/tracker-jira.md) "Close after merge" in place of that verify-close-unlabel sequence** — the transition to Done with the PR URL; there is no label to remove, and a failed transition is reported, not retried.
-
-**Re-evaluate the parent epic (the shipped issue may have been an epic's last child).** Once the issue is confirmed closed, resolve its parent epic with the shared epic logic ("Resolving a child's parent epic" in [lib/epic-children.md](../../lib/epic-children.md)) — read that file now if this run never loaded it (Phase 1 step 3 only reads it on-demand, when a candidate is itself an epic, which a non-epic claim never triggers). If a parent epic `#P` exists, re-classify it:
-- `epic-done` (this was the last open child and `#P` has no remaining wrap-up tasks) → **close it** using [lib/epic-children.md](../../lib/epic-children.md)'s "Closing an epic" step, noting the just-closed child (`incl. #<num>`) in the evidence comment.
-- `epic-wrapup` (children all closed but wrap-up tasks remain) → **don't close**; call `issue_comment "$P" "The children are complete and the wrap-up tasks remain, so a later `/do:next` can surface it."`.
-- `epic-open` (other children still open) → leave it untouched.
-
-Skip this step when the shipped issue was *itself* an epic (its `Closes #<N>` already closed it).
-
-Print a one-line summary:
-
-```
-Shipped issue #<num> "<Title>". PR #<PR_NUM>. Issue closed. Worktree + branch cleaned.
-```
+!read lib/next-cleanup.md

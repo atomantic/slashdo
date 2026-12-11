@@ -4,8 +4,9 @@ One branch and one PR per category by default. Categories whose changes depend o
 
 ### 5a: Build the Category Branches
 
-Each category in `FILE_OWNER_MAP` (as updated in Phase 4c) gets a branch `{BRANCH_PREFIX}/{CATEGORY_SLUG}` carrying that category's files from `{BRANCH_PREFIX}/{DATE}` (added, modified, and deleted) in one commit that summarises the category (fallback subject `{prefix}: {category summary}`). Cut it from `{DEFAULT_BRANCH}`, or from the Phase 3b Foundation commit when its files use Foundation utilities, so the utilities travel with every branch that needs them. Slugs: {CATEGORY_SLUGS}.
+Each category in `FILE_OWNER_MAP` (as updated in Phase 4c) gets a branch `{BRANCH_PREFIX}/{CATEGORY_SLUG}` carrying that category's files from `{BRANCH_PREFIX}/{DATE}` (added, modified, and deleted) in one commit that summarises the category (fallback subject `{prefix}: {category summary}`). Cut it from the fetched `origin/{DEFAULT_BRANCH}`, or from the Phase 3b Foundation commit when its files use Foundation utilities, so the utilities travel with every branch that needs them. Slugs: {CATEGORY_SLUGS}.
 
+- **Preserve feature isolation.** Fetch the target first. If staging began on a different commit, transplant only the audit delta from `START_SHA` to staging onto the fetched default in isolation, Foundation first. Revalidate it there. Use this clean reconstruction for all category and Foundation snapshots below. Never include pre-existing feature edits or commits. On ambiguous overlap retain staging and report the blocked category.
 - **Whole files.** A file with changes from several categories ships whole in the category that owns it in `FILE_OWNER_MAP`; a file's changes are never split across PRs.
 - **Independent build, by combining rather than shimming.** Each branch passes `{BUILD_CMD}` on its own. When a branch only builds with another category's changes (a moved symbol, a new file both use), combine those categories into one branch and PR: use the slug that comes first in the list above, carry all of their files, and say in the PR body which categories it combines and why. Do not add a re-export, alias, or other compatibility shim to the user's code only to make the branches build separately, and do not revert a fix for that reason. If most categories depend on each other, a single PR is the right outcome.
 - **Push.** Push with upstream tracking; a branch that still fails after one `git pull --rebase --autostash` retry is reported blocked while the others continue.
@@ -36,7 +37,7 @@ When `SIMPLIFY_ONLY=true`, add the simplify contract's Phase 5 body line.
 
 Record each category's PR number and URL.
 
-**Gate:** if `--no-merge` was passed, skip CI, review, and merge and go straight to [Phase 7 safe finalization](./better-cleanup.md). Report all PR URLs, restore this run's stash, and retain open-PR branches and the worktree for resumption.
+**Gate:** if `--no-merge` was passed, skip CI, review, and merge and go straight to [Phase 7 safe finalization](./better-cleanup.md). Report all PR URLs, and retain open-PR branches and the worktree for resumption.
 
 ## Phase 5d: CI Verification
 

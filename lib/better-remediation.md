@@ -4,7 +4,7 @@ Only CRITICAL, HIGH, and MEDIUM findings are remediated. LOW findings are filed 
 
 ### 3a: Setup
 
-- If `IS_DIRTY` is true, stash first: `git stash --include-untracked -m "{BRANCH_PREFIX}: pre-scan stash"`.
+- Record `START_SHA` from HEAD and the original branch. Leave the user's index, tracked edits, untracked files and stash stack untouched. Base the worktree on committed HEAD, revalidate findings against that snapshot and report changes that exist only in the dirty tree. Keep all category operations in isolated worktrees. Only direct integration may require saving edits.
 - Reuse the `DATE` recorded in [0d](./better-discovery.md), suffix included — never recompute it here. The staging worktree is the directory `{BRANCH_PREFIX}-{DATE}` beside `{REPO_DIR}`, on a new branch `{BRANCH_PREFIX}/{DATE}`. Record `WORKTREE_DIR` as its absolute path, because sub-agents do not share your working directory and a relative path would resolve somewhere else for them.
 
 ### 3b: Foundation Utilities

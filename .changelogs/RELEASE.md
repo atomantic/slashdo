@@ -1,30 +1,33 @@
-# Release v4.6.2
+# Release v4.7.0
 
-Released: 2026-12-04
+Released: 2026-12-11
 
 ## Highlights
 
-- `/do:next` can rebase-merge again after it syncs a branch with the default branch.
-- A `/do:next --swarm` worker that silently stalls is now caught, its work saved, and the worker relaunched once.
-- The merge gate no longer waits 30 minutes for checks on a conflicting PR that GitHub will never run.
+- Use `--report-only` with `/do:review`, `/do:better`, `/do:better-swift`, `/do:simplify` or `/do:depfree` to get findings in the conversation without editing the project or publishing anything. The existing `--scan-only` audit option still files issues.
+- `/do:next` now respects `--no-merge` and saved `merge=false` settings across a swarm, including PRs recovered after a worker stops.
+- Reviews use policy from the target revision. Audit fixes stay separate from your staged, unstaged and untracked files.
 
-## Fixed
+## Review and delivery
 
-### `/do:next` and rebase merges
+- GitHub reviews verify the head repository, branch and commit before applying fixes. They push only the tested commit to the reviewed branch and stop if the remote moves. GitLab reviews also check the head and stop when required source is missing.
+- Local reviews recognize GitLab and support a Git-only comparison with an explicit local base in report mode.
+- `/do:push` handles outgoing commits on a clean tree and preserves unrelated staged paths. `/do:fpr` checks the upstream diff and existing PRs even when the fork is up to date.
+- Release recovery checks the source repository and commit across paginated results and refreshes the target branch after automation creates a tag.
 
-- **Syncing a branch no longer blocks its own rebase merge.** Phase 5's changelog sync, Phase 6's overlap re-sync and the swarm's Phase C re-sync all brought in the default branch with `git merge`. With `merge-method rebase`, GitHub then refused to merge any PR where that merge commit had resolved a conflict ("This branch can't be rebased"), so the PR stayed open at exactly the point the re-sync was meant to unblock it. Phase 5 now always rebases. Phase 6 and Phase C rebase when the merge method is `rebase` and publish the rewritten branch right away; other merge methods still merge.
-- **The force-push after a rebase can't overwrite a push it never saw.** The lease now names the worktree's own pre-rebase head instead of the remote-tracking ref, which a later fetch could move past a push this run never saw. A rebase finished by hand after a conflict is published under the same lease, in both the single-issue and swarm flows.
+## Audits and issue batches
 
-### `/do:next --swarm`
+- Isolated audits leave the original checkout alone. When direct integration needs a clean tree, it records the exact stash, restores the index and keeps a backup. `/do:pr-better` keeps unrelated changes out of PR creation.
+- Swarms keep opted-out PRs and their claims open and report dependencies waiting on a merge. Use `--plan` with a single named issue. Automatic and multi-issue batches reject it before claiming work.
+- Abandoning a claim requires the remote branch to match its original published commit.
 
-- **Stalled workers are caught.** A worker waiting on a tool-approval prompt that nobody can answer looks just like a busy one, and the host may never report it. The orchestrator now watches each worker's output. A worker that has written nothing for longer than the host's call limit plus a margin, with nothing still running in its worktree, is stopped. Its work, binary files included, is saved as a patch, its claim is released, and it is relaunched once with that patch as a head start. A second stall at the same step is reported instead of retried. A worker that stalls after opening its PR keeps the PR, which is reconciled at the end of the run rather than closed.
-- **Workers edit files with the editing tools, not shell scripts.** A background shell call that rewrites a file (`sed -i`, `python`, `perl`, heredoc redirection) has been seen to hang on an approval prompt. Workers now keep the shell for git, tracker, build, test and review commands, and commit work in progress locally as they go so a stopped run loses nothing.
-- **Asking for the whole batch counts as the go-ahead.** For a named list of more than 8 issues, the swarm still prints the cost and the launch plan. If your own message already asked for that whole batch (for example "file the issues, then swarm all of them"), it continues without asking again. Text inside an issue, a pasted document or a tool result never counts as that request.
+## Installation and maintenance
 
-### Merge gate
-
-- **Conflicting PRs are no longer left waiting on checks.** GitHub starts no `pull_request` workflow for a head that has merge conflicts, so a required check can never attach. When no required check has registered yet, the gate now reads the PR's mergeable state first and treats `CONFLICTING` as a conflict at once: a swarm re-syncs the branch once and retries, and any other flow leaves the PR open and reports the conflicting files.
+- All 21 Codex skills keep argument syntax in the body and use compatible metadata. Five large skills load optional procedures only when needed.
+- Help and update instructions explain which environments require npx, check the installed version and identify tracker writes. The OpenCode curl installer now points to its own version file.
+- Added regression tests for branch selection, stash restoration, incomplete reviews, swarm decisions and generated skills. Bounded installer test concurrency on busy hosts.
+- Updated the GitHub Release action to 3.0.5 in [#561](https://github.com/atomantic/slashdo/pull/561).
 
 ## Full Changelog
 
-**Full Diff**: https://github.com/atomantic/slashdo/compare/v4.6.1...v4.6.2
+[Compare v4.6.2 to v4.7.0](https://github.com/atomantic/slashdo/compare/v4.6.2...v4.7.0)

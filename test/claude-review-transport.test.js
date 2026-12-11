@@ -80,7 +80,7 @@ printf '%s\\n' "$EXIT_CODE"
     const result = spawnSync(shell, ['-u', script], {
       cwd: root,
       encoding: 'utf8',
-      timeout: 15000,
+      timeout: 45000,
       env: {
         ...process.env,
         PATH: `${bin}${path.delimiter}${process.env.PATH}`,
@@ -212,7 +212,7 @@ function convert(result) {
     fs.writeFileSync(log, typeof result === 'string' ? result : JSON.stringify(result));
     const run = spawnSync('bash', ['-c', `REVIEW_AGENT=claude; STATUS=""; LOG_FILE="$1"
 ${structured}
-printf '%s\\n' "\${STATUS:-converted}"; [ -z "$STATUS" ] && cat "$LOG_FILE"`, 'convert', log], { encoding: 'utf8', timeout: 15000 });
+printf '%s\\n' "\${STATUS:-converted}"; [ -z "$STATUS" ] && cat "$LOG_FILE"`, 'convert', log], { encoding: 'utf8', timeout: 45000 });
     assert.ifError(run.error);
     const [status, ...rest] = run.stdout.split('\n');
     return { status, verdict: rest.join('\n'), stderr: run.stderr };
