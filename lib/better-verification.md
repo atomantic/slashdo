@@ -14,7 +14,11 @@ Before any PR exists, review the whole remediation diff (`git diff {DEFAULT_BRAN
 
 By default, print a brief summary of findings and fixes and proceed to PR creation. Under `--interactive`, ask the user once: "Code review complete. {N} issues found and fixed. {list}. Proceed to PR creation?" with the choices **Proceed** (create per-category PRs), **Commit directly** (merge into `{CURRENT_BRANCH}`, with no PRs and no review loops), **Show diff** (print it and ask again), and **Abort** (stop and print the worktree path).
 
-**Commit directly** replaces Phases 5–7 entirely. On exit:
+**Commit directly** replaces Phases 5–7 entirely. Finish applicable Phase 4c work before integration. For this choice only, follow the shared save/restore procedure. The `pr-better` caller defers restoration through Phase B.
+
+!read lib/better-integrate.md
+
+On exit:
 - Nothing is left uncommitted on `{BRANCH_PREFIX}/{DATE}`; any remaining changes are committed with specific files staged.
 - `{BRANCH_PREFIX}/{DATE}` is merged into `{CURRENT_BRANCH}` in `{REPO_DIR}`. Only after a clean merge are `{WORKTREE_DIR}` and the staging branch removed; on a conflict both are kept and the user gets the resolve-then-remove commands.
-- The stash is restored and the final summary (with filed or deferred issues) is printed. Stop there.
+- Restore saved edits as specified above (deferred for `pr-better`), print the final summary including deferred work, and stop.

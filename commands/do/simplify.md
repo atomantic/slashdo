@@ -1,6 +1,6 @@
 ---
 description: Refactor-only audit and remediation — architecture, DRY, simplification, and cognitive load — shipped as per-category PRs with a hard behavior-preservation contract
-argument-hint: "[--interactive] [--scan-only] [--no-merge] [--review-with <agent>[,<agent>...]] [--review-iterations <n>] [--review-mode <series|parallel>] [--review-stop-on-findings|--review-stop-on-clean] [--reviewer-applies] [--issues-label <name>] [path filter or focus areas]"
+argument-hint: "[--interactive] [--report-only|--scan-only] [--no-merge] [--review-with <agent>[,<agent>...]] [--review-iterations <n>] [--review-mode <series|parallel>] [--review-stop-on-findings|--review-stop-on-clean] [--reviewer-applies] [--issues-label <name>] [path filter or focus areas]"
 ---
 
 # Simplify — Refactor-Only Audit
@@ -26,8 +26,9 @@ Argument handling:
 - Pass `$ARGUMENTS` through to `do:better` verbatim. It parses every flag itself, including the saved `/do:config` defaults, so there is nothing to extract or re-validate here.
 - `--simplify-only` / `--refactor-only` in `$ARGUMENTS` is redundant but harmless — do not error on it.
 - `--strict` / `--nuclear` is implied (`SIMPLIFY_ONLY=true` sets `STRICT_MODE=true`); passing it explicitly changes nothing.
-- Every other `do:better` flag works as documented: `--scan-only` stops after the narrowed plan, `--interactive` prompts at each gate, `--no-merge` stops publication after PR creation and safely finalizes to restore the stash, and the review flags (`--review-with`, `--review-mode`, `--review-iterations`, `--review-stop-on-*`, `--reviewer-applies`) drive the Phase 6 loop.
-- Deferred findings are filed as tracker issues (`--issues-label <name>` sets the label). To audit and file the work without touching your code, use `--scan-only` — it remediates nothing, so **every** surviving finding is filed as a labeled issue, and those issues are the run's entire output.
+- Every other `do:better` flag works as documented: `--scan-only` stops after the narrowed plan, `--interactive` prompts at each gate, `--no-merge` stops publication after PR creation and leaves the original checkout untouched, and the review flags (`--review-with`, `--review-mode`, `--review-iterations`, `--review-stop-on-*`, `--reviewer-applies`) drive the Phase 6 loop.
+- `--report-only` returns findings inline without edits or tracker writes. It replaces all filing rules.
+- Otherwise, deferred findings are filed as tracker issues (`--issues-label <name>` sets the label). To audit and file the work without touching your code, use `--scan-only` — it remediates nothing, so **every** surviving finding is filed as a labeled issue, and those issues are the run's entire output.
 
 ## Notes
 

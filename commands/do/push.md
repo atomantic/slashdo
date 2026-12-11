@@ -1,5 +1,5 @@
 ---
-description: Commit and push all work, logging it per the project's own changelog convention
+description: Commit selected work and push the branch, including any outgoing commits.
 ---
 
 # Push — Commit and Push All Work
@@ -10,7 +10,7 @@ Commit and push all work from this session, updating documentation as needed.
 
 1. **Identify changes to commit**:
    - Run `git status` and `git diff --stat` to see what changed
-   - If there are no changes to commit, inform the user and stop
+   - Resolve the publication destination using step 5 first. Refuse detached HEAD. Check outgoing commits separately against the actual remote destination (fetch its ref when present). If the tree is clean and HEAD has outgoing commits or the branch is unpublished, skip to step 5. Stop only when there is also nothing to push. Report any divergence and never guess on a failed lookup.
    - If you edited files in this session, commit only those files
    - If invoked without prior edit context, review all uncommitted changes
    - if there are files that should be added to the .gitignore that are not yet there, ensure we have proper .gitignore coverage
@@ -37,13 +37,13 @@ Commit and push all work from this session, updating documentation as needed.
    - Do not assume any specific tracking file must exist — most projects and sessions won't have one. Base what needs updating on the target repo's own AGENT/CLAUDE context and existing files, not on a fixed file-existence check.
 
 4. **Commit and push**:
-   - Stage all changed files by name, including any changelog or tracking file step 2 or 3 touched, and commit following these conventions:
+   - Commit only the paths selected in step 1 plus this run's documentation and tracking changes. For whole paths register new files by name and use `git commit --only -m "<subject>" -- <selected paths>` to exclude unrelated staged paths. For mixed ownership within a file, isolate the intended hunks in a temporary index starting at HEAD and reconcile the original index without losing prior staging. If separation is unclear, stop before committing. Check the outgoing diff and remaining staged/unstaged state before pushing. Follow these conventions:
 
 !`cat ~/.claude/lib/commit-conventions.md 2>/dev/null || cat "$(dirname "$(readlink -f .claude/commands/do/push.md)")/../../lib/commit-conventions.md"`
 
 5. **Push the changes** to the branch's own upstream — never a bare `git push`, which under `push.default=matching` fans out to every same-named branch:
    ```bash
-   BR="$(git branch --show-current)"
+   BR="$(git branch --show-current)" && [ -n "$BR" ] || exit 1
    PUSH_REMOTE="$(git config --get "branch.$BR.remote")"
    PUSH_BRANCH="$(git config --get "branch.$BR.merge")"
    # Inherited base tracking (a worktree cut from origin/main auto-tracks it) is not a publication
@@ -52,8 +52,10 @@ Commit and push all work from this session, updating documentation as needed.
    [ -n "$BASE_BRANCH" ] || BASE_BRANCH="$(git remote show "$PUSH_REMOTE" 2>/dev/null | sed -n '/HEAD branch: (unknown)$/d; s/.*HEAD branch: //p')"
    if { [ "$PUSH_BRANCH" = "refs/heads/${BASE_BRANCH:-main}" ] || { [ -z "$BASE_BRANCH" ] && [ "$PUSH_BRANCH" = refs/heads/master ]; }; } && [ "$BR" != "${PUSH_BRANCH#refs/heads/}" ]; then PUSH_REMOTE=""; fi
    if [ -z "$PUSH_REMOTE" ] || [ "$PUSH_REMOTE" = "." ]; then
-     git push -u origin HEAD
+     git push -u origin "HEAD:refs/heads/$BR"
    else
-     git pull --rebase --autostash && git push "$PUSH_REMOTE" "HEAD:$(git config --get "branch.$BR.merge")"
+     git push "$PUSH_REMOTE" "HEAD:$PUSH_BRANCH"
    fi
    ```
+
+On a non-fast-forward, fetch and inspect divergence. Retry once after a successful rebase only on a clean tree. If edits remain, preserve them and report the blocked push and outgoing commits.

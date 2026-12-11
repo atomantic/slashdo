@@ -12,7 +12,7 @@ deciding a flag was omitted. The first source that provides a value wins:
 Procedure (once, during argument parsing):
 
 1. `GLOBAL_DEFAULTS` = `.defaults` of `cat ~/.claude/.slashdo-config.json 2>/dev/null`.
-2. `PROJECT_DEFAULTS` = `.defaults` of `ROOT=$(git rev-parse --show-toplevel 2>/dev/null) && cat "$ROOT/.slashdo.json" 2>/dev/null`.
+2. For hosted `/do:review` use the verified target revision’s defaults instead of reading the checkout. Otherwise `PROJECT_DEFAULTS` = `.defaults` of `ROOT=$(git rev-parse --show-toplevel 2>/dev/null) && cat "$ROOT/.slashdo.json" 2>/dev/null`.
    A missing file, parse error, or missing key is `{}`.
 3. `EFFECTIVE = { ...GLOBAL_DEFAULTS, ...PROJECT_DEFAULTS }` (project wins key by key).
 4. For each shared flag **this command supports** that is **not present in

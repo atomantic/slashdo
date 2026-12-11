@@ -536,9 +536,9 @@ describe('transformCommand', () => {
     assert.ok(result.includes('Body'));
   });
 
-  it('quotes yaml-frontmatter values with colons for codex', () => {
+  it('quotes native command frontmatter values with colons', () => {
     const content = '---\ndescription: Test: cmd\nargument-hint: [foo:bar]\n---\nBody';
-    const result = transformCommand(content, codexEnv);
+    const result = transformCommand(content, catInclusionEnv);
     assert.ok(result.includes('description: "Test: cmd"'));
     assert.ok(result.includes('argument-hint: "[foo:bar]"'));
   });

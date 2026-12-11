@@ -9,7 +9,7 @@ stays out of context on every run that reviews the working tree instead of a pub
    ```bash
    gh pr view {PR_NUM} --repo {GH_HOST}/{OWNER}/{REPO} --json number,title,author,baseRefName,headRefName,headRefOid,baseRefOid,url,isCrossRepository,headRepositoryOwner,headRepository
    ```
-   Capture `HEAD_SHA` (`headRefOid`), `BASE_SHA` (`baseRefOid`), `HEAD_REF`, `BASE_REF`, `AUTHOR_LOGIN`, and `IS_FORK` (`isCrossRepository`).
+   Capture `HEAD_SHA` (`headRefOid`), `BASE_SHA` (`baseRefOid`), `HEAD_REF`, `BASE_REF`, `AUTHOR_LOGIN`, `HEAD_OWNER` (`headRepositoryOwner.login`), `HEAD_REPO` (`headRepository.name`) and `IS_FORK` (`isCrossRepository`).
 2. **Fetch the changed-files list**:
    ```bash
    gh pr diff {PR_NUM} --repo {GH_HOST}/{OWNER}/{REPO} --name-only
@@ -47,7 +47,7 @@ If the PR has no changed files, inform the user and stop.
 
 Probe whether the PR's head branch accepts our push:
 
-!`cat ~/.claude/lib/pr-write-access.md 2>/dev/null || cat "$(dirname "$(readlink -f .claude/commands/do/review.md)")/../../lib/pr-write-access.md"`
+!read lib/pr-write-access.md
 
 The disposition table in `review.md` resolves `PR_DISPOSITION` from `PR_APPLY` and this
 probe's `CAN_PUSH_HEAD`.
@@ -58,17 +58,17 @@ When `PR_DISPOSITION=apply`, run "Fix Issues" against the PR's branch instead of
 one, then continue to "Push fixes to the PR branch" below:
 
 1. **Refuse to start on a dirty tree.** Before checking anything out, if `git status --porcelain` is non-empty, do not check out over the user's uncommitted work — fall back to `PR_DISPOSITION=inline`, say why, and continue.
-2. `gh pr checkout {PR_NUM} --repo "{GH_HOST}/{OWNER}/{REPO}"` (per `~/.claude/lib/pr-write-access.md`) so the tracking ref points at the PR head, not the base repo.
+2. Follow the shared checkout and `review-push.sh check` procedure in the write-access section above. Fall back to inline on unverifiable tracking. Stop on a changed head.
 3. Fix only what this review found. Do not rebase the PR, reformat untouched files, or fold in unrelated cleanups — the author owns this branch.
-4. This is someone else's branch in someone else's repository, so its commit convention wins: read the PR repo's CONTRIBUTING / CLAUDE.md / AGENTS.md and its recent `git log` subjects, and write the fix commits that way, saying in the message that they address review findings. Only when the repo states and shows no convention, use the local-mode fallback (`address review (self): …`).
+4. This is someone else's branch in someone else's repository, so its commit convention wins: use the trusted target revision's CONTRIBUTING / CLAUDE.md / AGENTS.md and its recent commit subjects, and write the fix commits that way, saying in the message that they address review findings. Only when the repo states and shows no convention, use the local-mode fallback (`address review (self): …`).
 
 ## Push fixes to the PR branch (`PR_DISPOSITION=apply`)
 
 Skip this section in every other mode. This is the **primary output** when the head branch is writable.
 
 1. **Gate on the tests.** The build/test run from "Fix Issues" must have passed. If it failed and you cannot fix it inside the scope of this review, push nothing: fall back to `PR_DISPOSITION=inline` and post the findings as comments, saying the fixes were prepared but did not pass the project's checks.
-2. **Push with a bare `git push`** — no remote, no refspec — so it follows the tracking ref `gh pr checkout` set up. `git push origin {branch}` is wrong here: on a cross-repo PR it invents a branch on the wrong repository while the real PR head stays stale.
-3. **A rejected push is a downgrade, not an abort** (see `~/.claude/lib/pr-write-access.md`). On a non-fast-forward, run `git pull --rebase` once and retry; if it still fails, or fails with a permission error, keep the commits locally and switch to `PR_DISPOSITION=inline`.
+2. Follow the shared `review-push.sh push` procedure above for the exact tested commit. Verify the new PR head equals the tested SHA.
+3. On refusal keep commits locally and fall back to inline findings on the same reviewed head. On drift or uncertain publication stop as incomplete. Never automatically rebase and republish unreviewed changes.
 4. **Post a short PR comment describing what was pushed** (`gh pr comment`), not a `REQUEST_CHANGES` review. List the commits and the findings they address, plus any finding you did **not** fix (out-of-scope, architectural, `UNCERTAIN`).
 5. Print the pushed SHAs and the PR URL.
 

@@ -47,16 +47,17 @@ chosen disposition so the downgrade is not mistaken for failure.
 
 #### Pushing
 
-Check the branch out with `gh pr checkout`, never a hand-built `git fetch` + `git checkout`:
-it configures the head repo's remote and the upstream tracking ref for you — including for
-cross-repo PRs — so the later push targets the author's branch instead of creating a stray
-branch on the base repo.
+Check out with `gh pr checkout {PR_NUM} --repo "$GH_HOST/{OWNER}/{REPO}"`. Capture the reviewed `HEAD_SHA` and the head owner, repository and branch from the same PR snapshot. Compare them with fresh metadata before checkout and publication. On any change, stop for a fresh review. Run `check` immediately after checkout, before editing. Record `TESTED_SHA` immediately after committing only the verified changes. Require the working tree and index to match what passed validation, repeating checks on that commit if uncertain. Use `push` with the same original inputs and this pinned commit. Supply each value as a quoted argument.
 
 ```bash
-gh pr checkout {PR_NUM} --repo "$GH_HOST/{OWNER}/{REPO}"
+bash ~/.claude/lib/review-push.sh check "$GH_HOST" "$HEAD_OWNER/$HEAD_REPO" "$HEAD_REF" "$HEAD_SHA"
 ```
 
-Push with `git push` alone (no remote/refspec arguments) so it follows that tracking ref.
+```bash
+bash ~/.claude/lib/review-push.sh push "$GH_HOST" "$HEAD_OWNER/$HEAD_REPO" "$HEAD_REF" "$HEAD_SHA" "$TESTED_SHA"
+```
+
+The helper requires the tracking branch and push URL to identify the PR head. It checks ancestry, updates only that ref with an exact lease and verifies its new SHA. On failure, do not guess another target or retry with a bare push. Resolve uncertain publication by reading the PR head back. Mark the review incomplete and block approval and merge until verified.
 
 **A push can still be refused at the wire even when the probe said yes** — a token without
 the scope for the head repo's owner, a branch protection rule on the fork, a repository

@@ -94,12 +94,21 @@ per-file fields).
    target project serves a fork MR's head through its `refs/merge-requests/`
    ref:
    ```bash
-   glab api --hostname {GL_HOST} "projects/{GL_PROJECT_ENC}/repository/files/{PATH_ENC}/raw?ref={HEAD_SHA}" > {REVIEW_TMP}/files/{path} || echo "skipped (unreadable): {path}"
+   case "$FILE_PATH" in
+     ''|/*|..|../*|*/../*|*/..) exit 1 ;;
+   esac
+   dest="$REVIEW_TMP/files/$FILE_PATH"
+   mkdir -p "$(dirname "$dest")" || exit 1
+   tmp=$(mktemp "$REVIEW_TMP/source.XXXXXXXX") || exit 1
+   if ! glab api --hostname "$GL_HOST" "projects/$GL_PROJECT_ENC/repository/files/$PATH_ENC/raw?ref=$HEAD_SHA" > "$tmp" ||
+      ! mv "$tmp" "$dest"; then
+     rm -f "$tmp"
+     echo "INCOMPLETE — required source unavailable" >&2
+     exit 1
+   fi
    ```
-   (Create parent dirs as needed.)
-6. **Project conventions**: fetch the MR project's CLAUDE.md and AGENTS.md the
-   same way (`repository/files/CLAUDE.md/raw?ref={HEAD_SHA}` →
-   `{REVIEW_TMP}/CLAUDE.md`, likewise AGENTS.md; a failure means "absent").
+   Set `FILE_PATH` from `new_path`, `PATH_ENC` to its URL encoding, and the other variables from this run. Any failure blocks approval and merge. Verify `diff_refs.head_sha` equals `HEAD_SHA`.
+6. **Project conventions**: use the target project's `diff_refs.start_sha` for guidance as specified in Apply Project Conventions.
 7. Print: `Reviewing MR !{PR_NUM}: {title} — {N} files changed{strict_suffix}`
    plus `Author: {AUTHOR_LOGIN}{fork_suffix}` (` (cross-project fork)` when
    `IS_FORK=true`).
@@ -138,11 +147,11 @@ routing signal, never an error.
 1. **Refuse to start on a dirty tree.** If `git status --porcelain` is non-empty,
    fall back to `PR_DISPOSITION=inline`, say why, and continue.
 2. `glab mr checkout {PR_NUM}` (this checkout is the MR's project, so `glab`
-   resolves it from `origin`).
+   resolves it from `origin`). Require `git rev-parse HEAD` to match `HEAD_SHA` before editing.
 3. Fix only what this review found. Do not rebase the MR, reformat untouched
    files, or fold in unrelated cleanups — the author owns this branch.
 4. The branch belongs to the MR's project, so its commit convention wins: follow
-   the project's CONTRIBUTING / CLAUDE.md / AGENTS.md and its recent `git log`
+   the trusted target revision's CONTRIBUTING / CLAUDE.md / AGENTS.md and its recent `git log`
    subjects, saying in the message that the commit addresses review findings.
    Only when the project states and shows none, use the local-mode fallback
    (`address review (self): …`).
@@ -152,17 +161,19 @@ routing signal, never an error.
 1. **Gate on the tests.** The build/test run from "Fix Issues" must have passed.
    Otherwise push nothing and fall back to `PR_DISPOSITION=inline`, saying the
    fixes were prepared but did not pass the project's checks.
-2. **Push to the source project and branch by name**, never a bare `git push`
+2. Pin `TESTED_SHA` to the exact verified fix commit and `HEAD_SHA` to the original reviewed head. Confirm the live MR source project, branch and SHA still match. Bind the verified source URL and branch to `SOURCE_CLONE_URL` and `HEAD_REF`. **Push to the source project and branch by name**, never a bare `git push`
    or `git push origin {branch}`: on a fork MR the branch lives in the fork, and
    `glab mr checkout` does not always set a tracking ref. Use the source
    project's clone URL in the same protocol as `origin` (`ssh_url_to_repo` or
    `http_url_to_repo` from `project-{SOURCE_PROJECT_ID}.json`):
    ```bash
-   git push "{SOURCE_CLONE_URL}" "HEAD:refs/heads/{HEAD_REF}"
+   ref="refs/heads/$HEAD_REF"
+   git check-ref-format "$ref" &&
+     [ "$(git rev-parse HEAD)" = "$TESTED_SHA" ] &&
+     git merge-base --is-ancestor "$HEAD_SHA" "$TESTED_SHA" &&
+     git -c push.followTags=false push --force-with-lease="$ref:$HEAD_SHA" "$SOURCE_CLONE_URL" "$TESTED_SHA:$ref"
    ```
-3. **A rejected push is a downgrade, not an abort.** On a non-fast-forward, pull
-   the source branch with rebase once and retry. If it still fails, or fails on
-   permissions, keep the commits locally and switch to `PR_DISPOSITION=inline`.
+3. Verify the new MR head equals the tested SHA. On rejection retain local work and report inline only if the reviewed head still matches. On drift or uncertain publication stop as incomplete and block approval and merge.
 4. **Post a short MR note describing what was pushed**
    (`glab mr note {PR_NUM} -m "…"`): the commits, the findings they address,
    and every finding you did **not** fix.

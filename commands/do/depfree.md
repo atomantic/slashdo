@@ -1,6 +1,6 @@
 ---
-description: Audit third-party dependencies and remove unnecessary ones by writing replacement code
-argument-hint: "[--interactive] [--scan-only] [--no-merge] [--heavy|--extreme] [--review-with <agent>[,<agent>...]] [--review-iterations <n>] [--review-mode <series|parallel>] [--review-stop-on-findings|--review-stop-on-clean] [--reviewer-applies] [--issues-label <name>] [specific packages to evaluate]"
+description: Audit dependencies, replace unnecessary packages and open a PR, or use --report-only for recommendations.
+argument-hint: "[--interactive] [--report-only|--scan-only] [--no-merge] [--heavy|--extreme] [--review-with <agent>[,<agent>...]] [--review-iterations <n>] [--review-mode <series|parallel>] [--review-stop-on-findings|--review-stop-on-clean] [--reviewer-applies] [--issues-label <name>] [specific packages to evaluate]"
 ---
 
 # Depfree — Dependency Freedom Audit
@@ -14,6 +14,7 @@ The run is autonomous unless `--interactive` is passed.
 Parse `$ARGUMENTS` for:
 
 - **`--interactive`**: ask the user at three points — the model profile (Modes), the removal plan (Phase 2), and the merge (Phase 5d).
+- **`--report-only`**: print the plan without tracker activity, spooling or project changes. Reject `--scan-only` alongside it.
 - **`--scan-only`**: run Phases 0–2 only. No worktree, no code changes, no PR; every surviving finding is filed as a tracker issue before the run exits (Phase 2).
 - **`--no-merge`**: stop after the PR is opened; skip CI verification, the review loop and the merge.
 - **`--heavy`**, **`--extreme`**: raise the removal bar (see Modes). `--extreme` includes everything `--heavy` does, so passing both is the same as `--extreme`. Set `DEPFREE_MODE` to `extreme`, `heavy` or `default` accordingly.
@@ -21,15 +22,17 @@ Parse `$ARGUMENTS` for:
 - **`--issues`** / **`--no-issues`** (both deprecated; PLAN.md mode was removed and work is recorded only in the issue tracker): accept `--issues` and print once that it is now the default and can be dropped; abort on `--no-issues` saying it is no longer supported.
 - **Specific packages**: limit the audit to the named packages (e.g. `chalk dotenv`).
 
-The review flags (`--review-with` and its companions) govern the Phase 5c review loop; their grammar is owned by this shared partial:
+In `--report-only` skip the next three reviewer and defaults reads and proceed directly to Dependency policy. Otherwise the review flags (`--review-with` and its companions) govern the Phase 5c review loop; their grammar is owned by this shared partial:
 
-!`cat ~/.claude/lib/review-flags.md 2>/dev/null || cat "$(dirname "$(readlink -f .claude/commands/do/depfree.md)")/../../lib/review-flags.md"`
+Only when explicit reviewer options or saved reviewer defaults apply, load the shared grammar before validating them. Skip it in report-only mode.
 
-Then apply saved defaults (set via `/do:config`) to the review flags and `--issues-label` when the user did not pass them. An explicit flag, or `--review-with none`, overrides a saved default:
+!read lib/review-flags.md
 
-!`cat ~/.claude/lib/review-config-defaults.md 2>/dev/null || cat "$(dirname "$(readlink -f .claude/commands/do/depfree.md)")/../../lib/review-config-defaults.md"`
+Outside report-only mode, apply saved defaults (set via `/do:config`) to the review flags and `--issues-label` when the user did not pass them. An explicit flag, or `--review-with none`, overrides a saved default:
 
-!`cat ~/.claude/lib/config-defaults-issues-merge.md 2>/dev/null || cat "$(dirname "$(readlink -f .claude/commands/do/depfree.md)")/../../lib/config-defaults-issues-merge.md"`
+!read lib/review-config-defaults.md
+
+!read lib/config-defaults-issues-merge.md
 
 ## Dependency policy
 
@@ -73,27 +76,17 @@ The mode sets where the lines fall. This table is the single statement of the pe
 
 **Model profile.** `AUDIT_MODEL_TIER` and `REMEDIATION_MODEL_TIER` are tiers, resolved against the running host per [lib/model-tiers.md](../../lib/model-tiers.md) — never model names. Without `--interactive` both are `medium`. With `--interactive` (and not `--extreme`), ask the user which profile to use: **Quality** (`heavy` / `heavy` — strongest model, fewest false positives, highest cost), **Balanced** (`medium` / `medium`, recommended) or **Budget** (`light` audit / `medium` remediation). Under `--extreme`, skip the question, use `heavy` / `heavy`, and say so. A host that cannot set a per-agent model runs at the session default; state that and continue.
 
-### Extreme rules
+Only in extreme mode, apply the additional decision and parity rules throughout this run:
 
-These apply only when `DEPFREE_MODE=extreme`, on top of the heavy column.
-
-1. **What stays Foundational.** Only these are kept without a usage audit:
-   - The language runtime, its standard library, the package manager, and the compiler or transpiler the build cannot run without.
-   - Security-sensitive protocol and primitive implementations: TLS, cryptographic primitives and key exchange, authentication protocols, database wire protocols with authentication (`pg`, `mysql2`, `mongodb`), and compression or media codecs whose conformance suites you cannot run. Reimplementing these trades a reviewed implementation for an unreviewed one. OAuth client flows are not in this class — they are HTTP plus signing, and are candidates.
-   - Native bindings to the OS or hardware (PTYs, GPU, USB, sensors), where the replacement would itself be a native addon.
-   - Lint, format and test tools that CI requires. Rewriting a test runner is not dependency freedom.
-
-   Everything else is Suspect or Removable, including frameworks, UI libraries, rendering and math libraries, client SDKs, parsers, ORMs and build plugins. A web framework whose used surface is routing, middleware chaining, static files and body parsing is a candidate. A UI framework is a candidate only when the component tree is small enough that a design (rule 3) can name every construct it uses; otherwise record it as skipped with a design sketch and file it (rule 5), so the decision is written down instead of assumed.
-2. **Parity gate instead of a size limit.** A replacement ships when every call site's behavior is covered by a test that fails against a stub and passes against the owned code, the full build and test suite pass, and no new dependency was introduced. Size is reported and never used as a reason to stop.
-3. **Design before code** for any replacement estimated above about 100 lines. The remediation agent first writes a short design — the exact used surface (symbols, options, behaviors relied on), the owned module's public API, the parity test plan, the edge cases the call sites reach, the edge cases provably unreachable and therefore omitted, and the risk of the swap — into a `docs/deps/<package>.md` note (or the project's equivalent docs location). The design is the reviewer's checklist in Phase 4b.
-4. **Consolidate before replacing.** Phase 2 plans the owned-module layout across all removals first (one `http/` module for a framework plus its body parser plus its static server), so three removals do not produce three overlapping utilities.
-5. **Nothing is silently skipped.** Every package still in the manifest after an extreme run is kept by policy with its pattern, kept as Foundational under rule 1, kept after audit with a reason a reviewer could argue with (not "popular" or "large"), or skipped as infeasible with a design sketch and a filed tracker issue naming what a future run would need (a conformance suite, a native addon, a product-level rewrite). A reverted replacement is allowed only after a real parity failure the agent could not fix; record the failing test.
-
-Extreme mode is slow and expensive by design. Run it with `--scan-only` first when the goal is a plan and not a PR.
+!read lib/depfree-extreme.md
 
 ## Compaction guidance
 
-When compacting during this workflow, preserve: `DEPENDENCY_MAP`, `PRIOR_DECISIONS`, `DEPFREE_ALLOW` and which packages are policy-kept; every removal finding with its usage details; the current phase; PR numbers and URLs; `DEPFREE_MODE`, `AUDIT_MODEL_TIER`, `REMEDIATION_MODEL_TIER`; `PROJECT_TYPE`, `BUILD_CMD`, `TEST_CMD`, `REPO_DIR`, `WORKTREE_DIR`, `BRANCH`, `DEPS_FILE`; `VCS_HOST`, `CLI_TOOL`, `GH_HOST`, `TRACKER_AVAILABLE`, `DEFAULT_BRANCH`; and, under extreme mode, where each replacement design was written.
+When compacting during this workflow, preserve: `REPORT_ONLY`, `DEPENDENCY_MAP`, `PRIOR_DECISIONS`, `DEPFREE_ALLOW` and which packages are policy-kept; every removal finding with its usage details; the current phase; PR numbers and URLs; `DEPFREE_MODE`, `AUDIT_MODEL_TIER`, `REMEDIATION_MODEL_TIER`; `PROJECT_TYPE`, `BUILD_CMD`, `TEST_CMD`, `REPO_DIR`, `WORKTREE_DIR`, `BRANCH`, `DEPS_FILE`; `VCS_HOST`, `CLI_TOOL`, `GH_HOST`, `TRACKER_AVAILABLE`, `DEFAULT_BRANCH`; and, under extreme mode, where each replacement design was written.
+
+Only for `--report-only`, follow this terminal path using the applicable discovery and audit references below. It replaces the normal workflow including tracker setup. Return the report and stop.
+
+!read lib/report-only.md
 
 ## Phase 0: Discovery & Setup
 
@@ -243,148 +236,11 @@ The plan is working state for this run and is never written to a file. A removal
 
 **Interactive mode.** Show the removal plan and ask the user whether to proceed with all of it, review each removal individually (then continue with only the approved ones), or abort without changes.
 
-## Phase 3: Worktree Remediation
+## Remediate and verify
 
-### 3a: Setup
+Only for a nonempty approved removal plan continuing past Phase 2, run Phases 3 and 4 in order. Proceed only after verification succeeds:
 
-All changes happen in a new worktree, so the user's checkout — its branch, index and uncommitted work — is never touched and needs no stash.
-
-1. Set `DATE` to today's date (YYYY-MM-DD), `BRANCH` to `depfree/{DATE}` and `WORKTREE_DIR` to the absolute path `{parent directory of REPO_DIR}/depfree-{DATE}`. If that branch or directory already exists (an earlier run today left its PR open), append `-2`, `-3`, … to both until the name is free, and mention the earlier one in the final summary.
-2. Create the worktree from the branch the PR targets, not from whatever is checked out:
-   ```bash
-   git fetch origin {DEFAULT_BRANCH}
-   git worktree add "{WORKTREE_DIR}" -b {BRANCH} origin/{DEFAULT_BRANCH}
-   ```
-3. Phases 1–2 read the user's checkout. If it was not at `origin/{DEFAULT_BRANCH}`, confirm in the worktree that each planned package is still in the manifest and still used as analyzed, and drop any that is not.
-
-### 3b: Write replacement code
-
-Dispatch one sub-agent per dependency (or per group) at `REMEDIATION_MODEL_TIER`, with the agent count from the Modes table. Give each a non-overlapping set of files: if two removals would touch the same source files, or share one owned module, give them to one agent. In extreme mode each agent gets one package or one owned-subsystem group, because a large replacement needs the whole context window.
-
-Agents share one worktree, so they only edit files; the orchestrator does all committing and is the only one that edits the manifest and lock file.
-
-Brief each agent with:
-
-```
-<context>
-Project type: {PROJECT_TYPE}
-Build command: {BUILD_CMD}
-Test command: {TEST_CMD}
-Working directory: {WORKTREE_DIR} (a git worktree; do all work here)
-Depfree mode: {DEPFREE_MODE}
-Reasoning effort: {max in extreme mode; otherwise omit this line}
-</context>
-
-<task>
-Remove the dependency on `{PACKAGE_NAME}` and replace it with owned code.
-
-Current usage:
-{USAGE_DETAILS from Phase 1b — imported symbols, call sites, files}
-
-Replacement strategy: {STRATEGY from Phase 2, including the owned module location}
-
-1. Write the replacement and update every import of the package to use it.
-2. Update tests that mock the package or import helpers from it.
-3. Run `{BUILD_CMD}` and the tests covering the files you changed. The manifest still lists the package, so it still resolves; that is expected.
-4. Report the files you created and changed, the lines of owned code, and anything you could not replace.
-</task>
-
-<guardrails>
-- Preserve behavior for every current call site and documented invariant. You may omit input shapes that are provably unreachable from the usage above, but do not narrow behavior for any real call site.
-- Do not add a new dependency to replace the old one.
-- Do not edit the manifest or lock file, and do not run git add or git commit. Other agents are editing other files in this same worktree; the orchestrator removes the packages from the manifest and commits each replacement after you report. A build or test failure outside your files may be another agent's work in progress — report it and leave it alone.
-- Keep the replacement minimal and put shared utilities where the project already keeps such code.
-- {Size rule for this mode, from the Modes table: default — if the work exceeds twice the estimate, stop and report instead of forcing a bad replacement; heavy — stop only past 300 lines or when it needs deep domain expertise; extreme — size is never a reason to stop, and a skip must come back with a design sketch of the owned module and what blocks it.}
-- {Extreme mode only: for a replacement above about 100 lines, first write the design note (used surface, owned API, parity test plan, reachable and provably unreachable edge cases, risk) to `docs/deps/{PACKAGE_NAME}.md`. Then write parity tests that fail against a stub and pass against the owned code before switching any call site; the work is done only when every call site's behavior has such a test. Read the library's source for the behaviors your call sites depend on — option defaults, error shapes, ordering guarantees, encoding edge cases — instead of inferring them from its README.}
-</guardrails>
-```
-
-As each agent reports, commit its replacement on its own, staging only the paths it reported, so Phase 4 can revert one replacement without disturbing the others:
-
-```bash
-git -C "{WORKTREE_DIR}" add -- {files the agent reported}
-git -C "{WORKTREE_DIR}" commit -m "refactor: replace {package} with owned {utility/code}"
-```
-
-Follow the project's commit convention where it states one; the subjects in this command are the fallback. If an agent fails, continue with the others and record the gap. In extreme mode, re-dispatch an agent that stalled on a large replacement once, with the design note it produced so far.
-
-### 3c: Manifest and lock file
-
-After every agent has finished, in the orchestrator:
-
-1. Remove all replaced packages from the manifest(s) in one pass and commit: `chore: remove replaced dependencies from manifest`.
-2. Refresh the lock file to match, without running install scripts or upgrading unrelated packages:
-   ```bash
-   # npm
-   npm install --package-lock-only --ignore-scripts
-   # yarn Berry (2.x+)
-   yarn install --mode=update-lockfile
-   # pnpm
-   pnpm install --lockfile-only --ignore-scripts
-   # Rust — refreshes Cargo.lock for the removed entries only
-   cargo update --workspace
-   # Poetry 2.x — `poetry lock --no-update` was removed; plain `poetry lock`
-   # only touches entries affected by the pyproject.toml change
-   poetry lock
-   # pip-tools
-   pip-compile requirements.in
-   ```
-   Run only the line for this project's package manager, from `{WORKTREE_DIR}`.
-3. Commit the lock file: `chore: update lock file after dependency removal`.
-
-## Phase 4: Verification
-
-### 4a: Build and test
-
-Run `{BUILD_CMD}` and `{TEST_CMD}` in `{WORKTREE_DIR}`. In extreme mode also run the project's end-to-end or smoke suite when it documents one — a framework swap can pass every unit test and still break request handling that only an integration path exercises.
-
-On a failure, identify the replacement responsible and fix it in a new commit. If the fix is not evident, revert that replacement's commit with `git -C "{WORKTREE_DIR}" revert <sha>`, restore its manifest and lock entries, and record the package as reverted with the failing test — a working dependency is better than broken owned code.
-
-### 4b: Diff review
-
-Review `git -C "{WORKTREE_DIR}" diff origin/{DEFAULT_BRANCH}...HEAD` for behavior parity with each removed library: same inputs and outputs, the edge cases the original handled, correct error handling at system boundaries, and no new security or performance regression (a naive regex replacing a sanitization library, O(n²) code replacing an optimized parser).
-
-In extreme mode, give this review to a second `heavy`-tier agent at effort `max`, with each replacement's design note as its checklist: every behavior the design lists as relied upon has a parity test, every edge case it lists as unreachable really is unreachable from the call sites, and the owned module introduces no new dependency.
-
-Fix what the review finds, one commit per fix.
-
-### 4c: Update the decision record
-
-Rewrite `{DEPS_FILE}` in the worktree (create its directory if needed) from this run's decisions plus the reused prior rows:
-
-| This run | Decision | Reason starts with |
-|---|---|---|
-| policy-kept | `KEPT` | `policy: <pattern>` |
-| Foundational | `KEPT` | `foundational` |
-| kept after usage analysis | `KEPT` | `audited:` and why |
-| downgraded in Phase 1c | `KEPT` | `transitive:` and the chain |
-| removed | `REMOVED` | the replacement (file or native API) |
-| reverted in Phase 4a | `SKIPPED` | `reverted:` and the failing test |
-| not attempted or abandoned as infeasible | `SKIPPED` | `infeasible:` and what blocks it (in extreme mode, the design sketch and issue) |
-
-A reused prior row keeps its date and mode. Drop rows for packages no longer in the manifest, except this run's `REMOVED` rows. When a prior row at a stricter mode reached the same conclusion, keep the stricter mode — a heavy run agreeing with an extreme row does not downgrade it.
-
-```markdown
-# Dependency Audit Decisions
-
-Maintained by `/do:depfree`, which reuses these rows to skip packages it has
-already audited. A package is audited again after a major version bump, on a
-run in a stricter mode than its row records (default < heavy < extreme), or
-when its row is deleted. Policy, transitive and reverted rows are re-evaluated
-on every run, and extreme runs re-test infeasible ones.
-
-Last updated: {YYYY-MM-DD}
-
-| Package | Major | Decision | Mode | Date | Reason |
-|---------|-------|----------|------|------|--------|
-| ...     | ...   | KEPT     | ...  | ...  | ...    |
-```
-
-Sort rows by package name. Commit the file as `docs: update DEPS.md with audit decisions` if it changed.
-
-### 4d: No remaining references
-
-Search the worktree's source for imports of each removed package and fix any that remain. Match import syntax for the language (`import`/`require`/`from`/`use`), not the bare name: names like `uuid`, `debug` or `color` are also ordinary words and will match comments, identifiers and the replacement files this run just wrote. Exclude vendored and build-output directories.
+!read lib/depfree-remediation.md
 
 ## Phase 5: PR Creation
 

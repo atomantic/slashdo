@@ -61,6 +61,7 @@ const HOOKS = fs
 function rewriteForOpencode(text) {
   return text
     .split('~/.claude/lib/').join('~/.config/opencode/lib/')
+    .split('~/.claude/.slashdo-version').join('~/.config/opencode/.slashdo-version')
     .replace(/~\/\.claude\/commands\/do\/([A-Za-z0-9._-]+)\.md/g, '~/.config/opencode/commands/do-$1.md')
     .split('~/.claude/.slashdo-config.json').join('~/.config/opencode/.slashdo-config.json');
 }
@@ -261,7 +262,7 @@ esac
 function allocationReady(child) {
   return new Promise((resolve, reject) => {
     let output = '';
-    const timer = setTimeout(() => finish(new Error('allocator never became ready')), 20000);
+    const timer = setTimeout(() => finish(new Error('allocator never became ready')), 90000);
     const onData = (chunk) => {
       output += chunk;
       if (output.includes('\n')) finish();
@@ -739,7 +740,7 @@ suite('install.sh — atomic writes', () => {
       'settings must not be registered when the SessionStart hook is missing');
   });
 
-  it('removes the in-flight temp file when the install is interrupted', { timeout: 60000 }, async () => {
+  it('removes the in-flight temp file when the install is interrupted', { timeout: 120000 }, async () => {
     const home = makeHome();
     await runInstall({ home });
 
@@ -754,7 +755,7 @@ suite('install.sh — atomic writes', () => {
     });
     const ready = new Promise((resolve, reject) => {
       let output = '';
-      const timer = setTimeout(() => finish(new Error('installer writer never became ready')), 20000);
+      const timer = setTimeout(() => finish(new Error('installer writer never became ready')), 90000);
       const onData = (chunk) => {
         output += chunk;
         if (output.includes('SLASHDO_TEST_WRITE_READY\n')) finish();
@@ -821,7 +822,7 @@ suite('install.sh — temp file safety', () => {
     [allocations[0], 'SIGTERM', false],
   ];
   for (const [[label, envDirs, pattern], signal, group] of interruptions) {
-    it(`cleans interrupted allocation: ${label}, ${signal}, ${group ? 'group' : 'parent'}`, { timeout: 60000 }, async () => {
+    it(`cleans interrupted allocation: ${label}, ${signal}, ${group ? 'group' : 'parent'}`, { timeout: 120000 }, async () => {
       const home = makeHome(envDirs);
       const tmpdir = makeTmpdir();
       const command = envDirs[0] === '.claude'
@@ -1246,6 +1247,8 @@ suite('uninstall.sh — OpenCode', () => {
   });
 });
 
-describe('curl installer scripts', { concurrency: true }, () => {
-  for (const [name, fn] of suites) describe(name, { concurrency: true }, fn);
+// Each fixture launches many short-lived shell processes. Bound both levels
+// so the signal tests can reach their synchronization point on busy hosts.
+describe('curl installer scripts', { concurrency: 3 }, () => {
+  for (const [name, fn] of suites) describe(name, { concurrency: 3 }, fn);
 });

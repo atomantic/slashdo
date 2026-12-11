@@ -1,5 +1,5 @@
 ---
-description: Create a release PR using the project's documented release workflow
+description: Prepare, review and merge a release PR, then publish or verify the project’s automated release.
 argument-hint: "[--interactive] [--review-with <agent>[,<agent>...]] [--review-iterations <n>] [--review-mode <series|parallel>] [--review-stop-on-findings|--review-stop-on-clean] [--reviewer-applies]"
 ---
 
@@ -7,7 +7,9 @@ argument-hint: "[--interactive] [--review-with <agent>[,<agent>...]] [--review-i
 
 ## Parse Arguments
 
-!`cat ~/.claude/lib/review-flags.md 2>/dev/null || cat "$(dirname "$(readlink -f .claude/commands/do/release.md)")/../../lib/review-flags.md"`
+Only when explicit reviewer options or saved reviewer defaults apply, load the shared grammar before validating them:
+
+!read lib/review-flags.md
 
 Then apply any **saved defaults** (set via `/do:config`) to the flags the user did NOT pass — an explicit flag, or `--review-with none`, always overrides a saved default:
 
@@ -104,31 +106,9 @@ The {CR_NOUN} direction is `{source}` → `{target}` (e.g. `main` → `release`)
 
 !`cat ~/.claude/lib/gh-host.md 2>/dev/null || cat "$(dirname "$(readlink -f .claude/commands/do/release.md)")/../../lib/gh-host.md"`
 
-## Pre-Release Checks
+Only on the generic path, complete pre-release checks and recover any prepared release before calculating a new version:
 
-1. Check out the source branch and bring it up to date (`git pull --rebase --autostash`).
-2. Fetch the target: `git fetch origin "refs/heads/{target}:refs/remotes/origin/{target}"`. Every later diff and history check reads `origin/{target}`, so the target is never checked out locally.
-3. Run the project's test suite and, if it has one, its build (per the project conventions already in context, or its package manifest).
-
-## Recover Prepared Release State
-
-An interrupted run must resume the version it already prepared rather than bump again. Before determining a version, look for prepared state in this order. A forge query that fails or returns malformed data is INCOMPLETE, never "nothing found".
-
-1. **A pending admission {CR_NOUN}.** When `{source}` is gated (see **Resolve Source Branch Admission**), an earlier run may have pushed the preparation to a temporary `release-prep/*` branch that has not merged. List the open {CR_NOUN}s into `{source}` and keep those whose head branch starts with `release-prep/` (`gh pr list --state open --base "{source}" --limit 100 --json number,headRefName,headRefOid`; GitLab: `glab api "projects/:id/merge_requests?state=opened&target_branch={source}"`, filtering on `source_branch`). With exactly one, `git fetch origin "refs/heads/<its branch>" && git merge --ff-only FETCH_HEAD` so the preparation commit is the local `HEAD` again; the admission procedure later reuses that {CR_NOUN}. More than one, or a failed fast-forward, is INCOMPLETE: name the stale {CR_NOUN}s for the user to close.
-
-2. **A preparation commit**, found by its subject:
-   ```bash
-   git fetch origin "refs/heads/{target}:refs/remotes/origin/{target}" \
-     || { echo "INCOMPLETE — Prepared release state is unverified; origin/{target} could not be fetched."; exit 1; }
-   TAB="$(printf '\t')"
-   echo "UNMERGED=$(git log --format='%H%x09%s' "origin/{target}..HEAD" | grep -m1 -E "${TAB}{release_subject_regex}\$")"
-   echo "ON_TARGET=$(git log --format='%H%x09%s' "origin/{target}" | grep -m1 -E "${TAB}{release_subject_regex}\$")"
-   ```
-   - **`UNMERGED` is set** — a release was prepared and has not reached `{target}`. Resume it: `{PREPARED_RELEASE_SHA}` is its SHA, `{version}` the version in its subject, `{TARGET_RECOVERY}=false`.
-   - **Only `ON_TARGET` is set** — that is the newest release already merged. Check that it was published: its tag exists on the remote (`git ls-remote origin "refs/tags/<its tag>"`) and, when `{publishes_release}=true`, its release object is published (`gh release view <its tag> --json isDraft,isPrerelease,publishedAt` shows a non-draft, non-prerelease release with a publish time; on GitLab `glab release view <its tag> -F json`, where there is no draft state, `upcoming_release` is the prerelease flag and `released_at` the publish time). Tell "not found" apart from a failed lookup; only the first means unpublished. If both are present there is nothing to recover. If either is missing, the merge happened but publication was never verified: resume with `{PREPARED_RELEASE_SHA}` and `{version}` from that commit and `{TARGET_RECOVERY}=true`, and identify its release {CR_NOUN} — the merged `{source}` → `{target}` {CR_NOUN} whose head contains that commit (`git merge-base --is-ancestor`). Exactly one must qualify; record its `{PR_NUMBER}` and URL. Zero or several is INCOMPLETE.
-   - **Neither is set** — no prepared release; determine a new version below.
-
-When resuming, confirm the checked-out package version equals `{version}`; a mismatch is INCOMPLETE, and the prepared state is left as it is for investigation. Then skip **Determine Version and Finalize Changelog** — no new bump, no rewritten notes, no second release commit — and continue at **Local Code Review**. With `{TARGET_RECOVERY}=true` the release {CR_NOUN} is already merged, so continue directly at **Post-Merge** (Checkpoint 3).
+!read lib/release-recovery.md
 
 ## Determine Version and Finalize Changelog
 
@@ -327,64 +307,6 @@ Then:
 
 ## Post-Merge
 
-Do not infer completion from the merge command's exit status, a local commit, or a pushed tag. Read each fact back from the remote, in order, and when one cannot be verified — empty, malformed, failed, queued or timed out — report INCOMPLETE naming that checkpoint, leave the prepared state as it is, and stop.
+Only after generic promotion merges, verify the tag, release and publishing owner using this procedure. Documented delivery uses its own verification.
 
-**Checkpoint 3 — merged release {CR_NOUN}.** Read back the {CR_NOUN} and require a merged state, a non-empty merge timestamp and a non-empty merge commit: `gh pr view {PR_NUMBER} --json state,mergedAt,mergeCommit,url`; on GitLab capture `glab api "projects/:id/merge_requests/{PR_NUMBER}"` and read `state` (`merged`), `merged_at`, `merge_commit_sha` and `web_url`. Record the merge commit as `{MERGE_COMMIT}`.
-
-**Checkpoints 4 and 5 — target branch and version tag.** The {CR_NOUN} state alone would miss a queued or incomplete target update, so verify the target ref itself, then the tag. Run this as one shell invocation, allowing it at least six minutes:
-
-```bash
-incomplete() {
-  echo "INCOMPLETE — $WHAT is unverified; $WHY Preserve the prepared release state and retry."
-  exit 1
-}
-# The commit the remote tag points at: the peeled entry of an annotated tag, else the lightweight ref.
-remote_tag_commit() {
-  TAG_REFS="$(git ls-remote origin "refs/tags/{tag}" "refs/tags/{tag}^{}")" || return 1
-  printf '%s\n' "$TAG_REFS" | sort -k2 | tail -n1 | cut -f1 | grep -E '^[0-9a-f]{40}$'
-}
-on_release_lineage() {
-  git merge-base --is-ancestor "{PREPARED_RELEASE_SHA}" "$TAG_COMMIT" && git merge-base --is-ancestor "$TAG_COMMIT" "$TARGET_SHA"
-}
-
-# Checkpoint 4. FETCH_HEAD pins the exact target ref fetched; do not resolve a second moving tip with ls-remote.
-git fetch origin "refs/heads/{target}" || WHAT="Target branch tree" WHY="fetching {target} failed." incomplete
-TARGET_SHA="$(git rev-parse --verify --quiet 'FETCH_HEAD^{commit}')"
-{ [ -n "$TARGET_SHA" ] && git merge-base --is-ancestor "{MERGE_COMMIT}" "$TARGET_SHA"; } \
-  || WHAT="Target branch tree" WHY="expected {target} to contain {MERGE_COMMIT}, got ${TARGET_SHA:-nothing}." incomplete
-
-# Checkpoint 5. The tag must sit on the merged-release lineage: at or after the preparation commit, and
-# reachable from the target (a workflow may add housekeeping commits after the merge). An existing tag
-# anywhere else is reported, never moved.
-TAG_COMMIT="$(remote_tag_commit)"
-if [ -z "$TAG_COMMIT" ]; then
-  case "{tag_owner}" in
-  automation)
-    # The project's pipeline creates the tag. Creating it here can make that pipeline skip publication.
-    for ATTEMPT in $(seq 1 30); do
-      TAG_COMMIT="$(remote_tag_commit)" && break
-      [ "$ATTEMPT" -lt 30 ] && sleep 10
-    done
-    [ -n "$TAG_COMMIT" ] || WHAT="Version tag {tag}" WHY="the project's automation creates it and it did not appear within five minutes; it was not created here." incomplete
-    ;;
-  command)
-    if TAG_COMMIT="$(git rev-parse --verify --quiet 'refs/tags/{tag}^{commit}')"; then
-      on_release_lineage || WHAT="Version tag {tag}" WHY="a local tag of that name is not on the merged release lineage and was not overwritten." incomplete
-    else
-      git tag "{tag}" "{MERGE_COMMIT}" || WHAT="Version tag {tag}" WHY="local tag creation failed." incomplete
-    fi
-    # A rejected push may have lost a race with another publisher, so the read-back decides, not the exit status.
-    git push origin "refs/tags/{tag}" || true
-    TAG_COMMIT="$(remote_tag_commit)"
-    ;;
-  *) WHAT="Version tag {tag}" WHY="the tag owner was not resolved." incomplete ;;
-  esac
-fi
-{ [ -n "$TAG_COMMIT" ] && on_release_lineage; } \
-  || WHAT="Version tag {tag}" WHY="expected a tag on the merged release lineage, got ${TAG_COMMIT:-nothing}; an existing tag is never overwritten." incomplete
-printf 'RELEASE_TAG_HANDOFF\tTARGET_SHA=%s\tTAG_COMMIT=%s\n' "$TARGET_SHA" "$TAG_COMMIT"
-```
-
-**Checkpoint 6 — release object.** Only when `{publishes_release}=true`; otherwise say it was skipped because the project publishes none. The pipeline may need time after the tag, so poll every 10 seconds for up to five minutes for a published release whose tag is `{tag}`: `gh release view "{tag}" --json tagName,isDraft,isPrerelease,publishedAt` must show the tag, `isDraft` and `isPrerelease` false, and a publish time. On GitLab, `glab release view "{tag}" -F json` must show `tag_name`, a `released_at` time and `upcoming_release` not true (GitLab has no draft state). If the project documents its releases as prereleases, accept that flag. No published release after the wait is INCOMPLETE.
-
-**Report.** Once every applicable checkpoint has passed, report the release as complete with the source SHA, the {CR_NOUN} URL and merge commit, the target SHA, the tag and its commit, and the release URL when one was published. Then switch back: `git checkout {source} && git pull --rebase --autostash`.
+!read lib/release-post-merge.md

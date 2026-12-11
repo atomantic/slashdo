@@ -1,5 +1,5 @@
 ---
-description: Resolve PR/MR review feedback with parallel agents
+description: Fix PR/MR feedback, push commits, resolve threads and run requested reviewers.
 argument-hint: "[--interactive] [--review-with <agent>[,<agent>...]] [--reviewer-applies] [--issues-label <name>]"
 ---
 

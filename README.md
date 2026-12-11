@@ -43,7 +43,7 @@ slashdo commands emphasize **high-quality software engineering over token conser
 npx slash-do@latest
 ```
 
-**Without npm** (curl):
+**Claude Code and OpenCode only** can also install from source with curl. Codex, Antigravity and Grok need Node.js with npx.
 ```bash
 curl -fsSL https://raw.githubusercontent.com/atomantic/slashdo/main/install.sh | bash
 ```
@@ -95,14 +95,19 @@ On a shared or public tracker, add `--collaborators` so your agent only claims i
 ```
 /do:better --review-with claude,codex     # full DevSecOps audit → per-category PRs → review loop → merge
 /do:simplify                              # refactor-only pass: architecture, DRY, cognitive load — behavior unchanged
-/do:review --strict                       # deep code review of the current branch's changes
+/do:review --report-only main             # local Git comparison, no publication
+/do:review --strict                       # review and fix the current branch
 /do:review https://git.example.com/o/r/pull/12  # review a PR on any GitHub host — fixes pushed if writable, else inline
 /do:review https://gitlab.example.com/g/sub/p/-/merge_requests/7  # same for a GitLab MR (gitlab.com or self-managed)
-/do:review --no-approve https://github.com/o/r/pull/12  # review and comment without approving
+/do:review --no-apply --no-approve https://github.com/o/r/pull/12  # comment without pushing or approving
 /do:depfree --heavy                       # remove unnecessary dependencies by writing replacement code
-/do:depfree --extreme --scan-only         # zero-dependency plan: strongest model, no size ceiling, large libraries included
+/do:depfree --extreme --report-only       # preview a zero-dependency plan
 /do:scan ~/Downloads/sketchy-repo         # read-only malware/safety audit of an unfamiliar directory
 ```
+
+Use `--report-only` with `review`, `better`, `better-swift`, `simplify` or `depfree` to get findings in chat without edits, external reviewers or publication. A local review with an explicit base needs only Git. Hosted review can read the proposed changes into temporary storage. Review rules come from the target revision. For audits, `--scan-only` still files tracker issues. Choose one mode.
+
+Category audits leave local edits in place. When direct integration needs a clean checkout, slashdo saves edits by stash ID and restores the index and worktree from that ID. `pr-better` waits until publication finishes and leaves the PR open in this case. The stash remains as a reported backup.
 
 `/do:review` approves a completed PR/MR review with zero unresolved CRITICAL findings when reviewing someone else's change at the exact reviewed head. `--no-approve` opts out; save `/do:config --no-approve` for a team that reserves approvals for humans. `--draft` publishes nothing. Approval does not merge a change or waive CI and other required approvals.
 
@@ -130,18 +135,18 @@ All commands live under the `do:` namespace:
 | `/do:pr` | Commit, push, and open a PR/MR with self-review. External reviewers only when listed ([Review loop](#review-loop)); `--merge` auto-merges once green ([Auto-merge](#auto-merge-dopr---merge)) |
 | `/do:pr-better` | Run a full do:better audit on the current branch, commit fixes directly, then open a single PR |
 | `/do:fpr` | Fork PR — push to fork, PR against upstream |
-| `/do:rpr` | Resolve PR/MR review feedback with parallel agents |
-| `/do:release` | Create a release PR with version bump and changelog |
-| `/do:review` | Deep code review of changed files, a local branch, a PR, or a GitLab MR (`--strict`/`--nuclear` raise the bar) |
+| `/do:rpr` | Fix feedback, push changes and resolve review threads |
+| `/do:release` | Prepare and merge a release PR and verify publication |
+| `/do:review` | Review and fix a branch, PR or MR. Can push and approve. Use `--report-only` for findings alone |
 | `/do:better` | Full DevSecOps audit with multi-agent scan, remediation, and per-category PRs |
 | `/do:better-swift` | SwiftUI DevSecOps audit with multi-platform coverage (iOS, macOS, watchOS, tvOS, visionOS) |
 | `/do:simplify` | Refactor-only audit — architecture, DRY, simplification, cognitive load ([details](#refactor-only-dosimplify)) |
 | `/do:scan` | Read-only safety audit of an unfamiliar directory — malware patterns, network calls, vulnerable deps |
 | `/do:depfree` | Audit dependencies, remove unnecessary ones, write replacement code (`--heavy` for a deeper pass; `--extreme` for a zero-dependency pass that puts the strongest model on even large libraries) |
-| `/do:goals` | Generate GOALS.md from codebase analysis — `--prd` generates PRD.md instead ([details](#prd-mode-dogoals---prd)) |
+| `/do:goals` | Generate GOALS.md from codebase analysis (refresh can file issues) — `--prd` generates PRD.md instead ([details](#prd-mode-dogoals---prd)) |
 | `/do:prd` | Generate a detailed PRD.md from codebase analysis (`/do:goals --prd`) ([details](#prd-mode-dogoals---prd)) |
 | `/do:plan-task` | Investigate the codebase, draft a decision-complete issue, get approval, file it in the tracker |
-| `/do:replan` | Audit/triage the issue tracker — close completed issues, suggest new work ([Work tracking](#work-tracking)) |
+| `/do:replan` | Audit/triage the issue tracker — close completed issues and file new work ([Work tracking](#work-tracking)) |
 | `/do:next` | Claim the next tracker issue, implement it in an isolated worktree, ship a reviewed PR. `--swarm[=N]` ships several in parallel ([Work tracking](#work-tracking)) |
 | `/do:omd` | Audit and optimize markdown files against best practices |
 | `/do:config` | View or set saved defaults so future commands can omit their flags ([Configuration](#configuration-doconfig)) |
@@ -154,12 +159,13 @@ All commands live under the `do:` namespace:
 
 ```
 /do:simplify                              # audit → refactor PRs → review loop
-/do:simplify --scan-only                  # just show me what's costing me
+/do:simplify --report-only                # preview refactoring opportunities
+/do:simplify --scan-only                  # file tracker issues for the findings
 /do:simplify --review-with claude src/     # scope to a path, run a reviewer, auto-merge on clean
 /do:pr-better --simplify-only             # fold a refactor pass into the feature PR you're building
 ```
 
-Every `/do:better` flag works here — `--interactive`, `--scan-only`, `--no-merge`, and the whole [review loop](#review-loop) set.
+Every `/do:better` flag works here — `--interactive`, `--report-only`, `--scan-only`, `--no-merge`, and the whole [review loop](#review-loop) set.
 
 ## PRD mode (`/do:goals --prd`)
 
@@ -252,6 +258,7 @@ slashdo tracks todo items in your project's issue tracker — GitHub or GitLab, 
 /do:next                              # claim + ship the oldest eligible open issue
 /do:next #42                          # cherry-pick a specific issue
 /do:next --swarm #12 #14 #15          # swarm exactly the issues you name
+/do:next --swarm --no-merge           # open reviewed PRs and preserve claims
 /do:next --collaborators --trusted-authors howlingmime,Joebok
 /do:next --model light                # only claim work hinted as cheap to run
 ```
