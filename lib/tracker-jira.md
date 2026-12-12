@@ -250,15 +250,14 @@ an **epic** when its `type` is `Epic`, it carries `epic`, or `subtasks` is non-z
 (resolve it with `epic-children.md` "Jira"). **Declared dependencies** are body lines
 `Depends on PROJ-12` / `Blocked by PROJ-12` (a key where the hosts write `#<N>`), OR'd
 with Jira's native "is blocked by" links. An unreadable or malformed native-link
-response is **UNRESOLVED**, not unblocked: during auto-pick, skip the candidate with
-a warning rather than falling back to body-only dependencies. An explicitly named
-issue may proceed only as an explicit override, with a warning that native blocker
-state could not be verified:
+response is **UNRESOLVED**. Skip the candidate during auto-pick and skip
+implementation if verification still fails in Phase 3. Check both the body and
+native links:
 
 ```bash
-JIRA_JSON="$(jira issue view <KEY> --raw)" || { echo "<KEY>: native blocked-by lookup failed — skip during auto-pick; an explicitly named issue requires an override warning"; false; } && \
+JIRA_JSON="$(jira issue view <KEY> --raw)" || { echo "<KEY>: native blocked-by lookup failed" >&2; false; } && \
 if ! printf '%s' "$JIRA_JSON" | jq -e 'type == "object" and (.fields.issuelinks | type == "array") and all(.fields.issuelinks[]; type == "object" and (if (.inwardIssue and (.type.name == "Blocks" or .type.inward == "is blocked by")) then (.inwardIssue.fields.status.statusCategory.key | type == "string") else true end))' >/dev/null; then \
-  echo "<KEY>: native blocked-by response is malformed — skip during auto-pick; an explicitly named issue requires an override warning"; false; \
+  echo "<KEY>: native blocked-by response is malformed" >&2; false; \
 fi && \
 printf '%s' "$JIRA_JSON" | jq -r '.fields.issuelinks[] | select(.inwardIssue and (.type.name == "Blocks" or .type.inward == "is blocked by")) | .inwardIssue | select(.fields.status.statusCategory.key != "done") | .key'
 ```
