@@ -230,6 +230,17 @@ describe('Jira queue walk, executed', () => {
   });
 });
 
+it('distinguishes a Jira issue with no native blockers from an empty response', () => {
+  const lookup = block('Queue walk', { count: 2, index: 1 }).replaceAll('<KEY>', 'PROJ-7');
+  const readable = runShell(lookup, { env: { JIRA_VIEW_JSON: '{"fields":{"issuelinks":[]}}' } });
+  assert.equal(readable.status, 0, readable.stderr);
+  assert.equal(readable.stdout, '');
+
+  const empty = runShell(lookup, { env: { JIRA_VIEW_JSON: '' } });
+  assert.equal(empty.status, 1, empty.stderr);
+  assert.equal(empty.stdout, '');
+});
+
 describe('Jira claim, release, and close, executed', () => {
   const claim = (key = 'PROJ-7') => `${preflight}\n${leaseHelper}\n${block('Claim (Phase 2, in place of its marker block)').replace(/<KEY>/g, key)}`;
   const view = (fields) => JSON.stringify(issue('PROJ-7', fields));

@@ -165,3 +165,16 @@ test('an abandoned claim cannot delete a different remote tip', t => {
   assert.equal(run().status, 0);
   assert.equal(git('ls-remote', 'origin', 'refs/heads/next/issue-7'), '');
 });
+
+test('swarm workers open draft PRs that only the orchestrator marks ready', () => {
+  const swarm = read(path.join(lib, 'next-swarm.md'));
+  const pr = read(path.join(lib, '..', 'commands', 'do', 'pr.md'));
+  const merge = read(path.join(lib, 'next-merge.md'));
+  assert.match(swarm, /Ship via `\/do:pr --no-merge --draft`/);
+  assert.match(swarm, /`gh pr ready <pr_number>`, GitLab `glab mr update <pr_number> --ready`/);
+  assert.match(swarm, /Never wrap a reviewer in a timeout shorter than its recipe's own limit/);
+  assert.match(swarm, /Return `\/do:pr`'s aggregate unchanged/);
+  assert.match(swarm, /gh pr ready --undo <pr_number>/);
+  assert.match(pr, /add `--draft` when `DRAFT=true`/);
+  assert.match(merge, /gh pr ready <PR>/);
+});
