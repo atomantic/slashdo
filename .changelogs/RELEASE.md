@@ -1,33 +1,28 @@
-# Release v4.7.0
+# Release v4.8.0
 
-Released: 2026-12-11
+Released: 2026-12-12
 
 ## Highlights
 
-- Use `--report-only` with `/do:review`, `/do:better`, `/do:better-swift`, `/do:simplify` or `/do:depfree` to get findings in the conversation without editing the project or publishing anything. The existing `--scan-only` audit option still files issues.
-- `/do:next` now respects `--no-merge` and saved `merge=false` settings across a swarm, including PRs recovered after a worker stops.
-- Reviews use policy from the target revision. Audit fixes stay separate from your staged, unstaged and untracked files.
+- `/do:next --swarm` workers now open their PRs as drafts. The orchestrator marks each one ready only after its review gate passes, so nothing that merges green PRs can land one before it has been reviewed.
+- `/do:next` re-checks an issue against the tracker and the current default branch before editing. It skips work that is already resolved, no longer actionable or waiting on an unshipped prerequisite, records why, and moves on to the next eligible issue.
+- Naming an issue no longer overrides its blockers. A named issue still bypasses parking labels and queue filters, but its prerequisites must have shipped before implementation starts.
 
-## Review and delivery
+## Swarm PRs
 
-- GitHub reviews verify the head repository, branch and commit before applying fixes. They push only the tested commit to the reviewed branch and stop if the remote moves. GitLab reviews also check the head and stop when required source is missing.
-- Local reviews recognize GitLab and support a Git-only comparison with an explicit local base in report mode.
-- `/do:push` handles outgoing commits on a clean tree and preserves unrelated staged paths. `/do:fpr` checks the upstream diff and existing PRs even when the fork is up to date.
-- Release recovery checks the source repository and commit across paginated results and refreshes the target branch after automation creates a tag.
+- `/do:pr` accepts `--draft` to open a new PR or merge request as a draft. It applies only at creation, is never read from saved defaults and cannot be combined with merging.
+- A PR that is marked ready and then stopped by a failed required check or a conflict goes back to draft. A queued PR, or one waiting only on a required approving review, stays ready.
+- A resumed `/do:next #<issue>` that lands on a draft left by a swarm worker marks it ready after its own review gate passes.
+- Swarm workers wait for slow reviewers instead of cutting them short, use every review round the iteration cap allows, and return `/do:pr`'s aggregate status unchanged.
 
-## Audits and issue batches
+## Claim validation
 
-- Isolated audits leave the original checkout alone. When direct integration needs a clean tree, it records the exact stash, restores the index and keeps a backup. `/do:pr-better` keeps unrelated changes out of PR creation.
-- Swarms keep opted-out PRs and their claims open and report dependencies waiting on a merge. Use `--plan` with a single named issue. Automatic and multi-issue batches reject it before claiming work.
-- Abandoning a claim requires the remote branch to match its original published commit.
-
-## Installation and maintenance
-
-- All 21 Codex skills keep argument syntax in the body and use compatible metadata. Five large skills load optional procedures only when needed.
-- Help and update instructions explain which environments require npx, check the installed version and identify tracker writes. The OpenCode curl installer now points to its own version file.
-- Added regression tests for branch selection, stash restoration, incomplete reviews, swarm decisions and generated skills. Bounded installer test concurrency on busy hosts.
-- Updated the GitHub Release action to 3.0.5 in [#561](https://github.com/atomantic/slashdo/pull/561).
+- Skipped issues release their claim only when it is safe: the claim is still yours, no PR exists and there is no work to preserve. The run summary lists every skipped issue with its reason, even when a later issue ships.
+- Auto-pick continues past a skipped issue with the original filters. A named single issue reports the skip and stops. A swarm worker returns the skip, or a `needs-input` question, to the orchestrator so independent work continues.
+- A renamed file or function no longer stops the run when repository history identifies one replacement. The command asks only when different plausible targets would change the work.
+- Prerequisites are verified in the claim branch itself. A closed predecessor issue or an open PR alone does not count as shipped.
+- GitLab and Jira blocker lookups require exactly one JSON document, so a concatenated or partial response is treated as unresolved rather than unblocked.
 
 ## Full Changelog
 
-[Compare v4.6.2 to v4.7.0](https://github.com/atomantic/slashdo/compare/v4.6.2...v4.7.0)
+[Compare v4.7.0 to v4.8.0](https://github.com/atomantic/slashdo/compare/v4.7.0...v4.8.0)
