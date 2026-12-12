@@ -16,6 +16,7 @@ test('/do:next distinguishes unresolved GitLab blockers from an empty result', (
     { response: '[]', apiStatus: 1, expectedStatus: 1 },
     { response: '[{"link_type":"is_blocked_by","state":"closed"},{}]', apiStatus: 0, expectedStatus: 1 },
     { response: '', apiStatus: 0, expectedStatus: 1 },
+    { response: '[]\n[]', apiStatus: 0, expectedStatus: 1 },
   ];
 
   for (const { response, apiStatus, expectedStatus } of cases) {
@@ -24,7 +25,7 @@ glab() { printf '%s' "$RESPONSE"; return "$API_STATUS"; }
 ${lookup}
 `], { encoding: 'utf8', env: { ...process.env, RESPONSE: response, API_STATUS: String(apiStatus) } });
     assert.ifError(result.error);
-    assert.equal(result.status, expectedStatus, result.stderr);
+    assert.equal(result.status, expectedStatus, `glab exit ${apiStatus}, response ${JSON.stringify(response)}`);
     assert.equal(result.stdout, '');
   }
 });

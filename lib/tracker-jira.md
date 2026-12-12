@@ -256,7 +256,7 @@ native links:
 
 ```bash
 JIRA_JSON="$(jira issue view <KEY> --raw)" || { echo "<KEY>: native blocked-by lookup failed" >&2; false; } && \
-if ! printf '%s' "$JIRA_JSON" | jq -e 'type == "object" and (.fields.issuelinks | type == "array") and all(.fields.issuelinks[]; type == "object" and (if (.inwardIssue and (.type.name == "Blocks" or .type.inward == "is blocked by")) then (.inwardIssue.fields.status.statusCategory.key | type == "string") else true end))' >/dev/null; then \
+if ! printf '%s' "$JIRA_JSON" | jq -se 'length == 1 and (.[0] | type == "object" and (.fields.issuelinks | type == "array") and all(.fields.issuelinks[]; type == "object" and (if (.inwardIssue and (.type.name == "Blocks" or .type.inward == "is blocked by")) then (.inwardIssue.fields.status.statusCategory.key | type == "string") else true end)))' >/dev/null; then \
   echo "<KEY>: native blocked-by response is malformed" >&2; false; \
 fi && \
 printf '%s' "$JIRA_JSON" | jq -r '.fields.issuelinks[] | select(.inwardIssue and (.type.name == "Blocks" or .type.inward == "is blocked by")) | .inwardIssue | select(.fields.status.statusCategory.key != "done") | .key'

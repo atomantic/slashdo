@@ -72,7 +72,7 @@ For an issue candidate, capture and validate the GitLab links response before pa
 ```bash
 LINKS_JSON="$(glab api "projects/:id/issues/<N>/links")" || {
   echo "#<N>: native blocked-by lookup failed" >&2; false; } && \
-if ! printf '%s' "$LINKS_JSON" | jq -e 'type == "array" and all(.[]; type == "object" and (.link_type | type == "string") and (.state | type == "string"))' >/dev/null; then
+if ! printf '%s' "$LINKS_JSON" | jq -se 'length == 1 and (.[0] | type == "array" and all(.[]; type == "object" and (.link_type | type == "string") and (.state | type == "string")))' >/dev/null; then
   echo "#<N>: native blocked-by response is malformed" >&2; false
 fi && \
 printf '%s' "$LINKS_JSON" | jq -r '.[] | select(.link_type == "is_blocked_by" and .state != "closed")'
