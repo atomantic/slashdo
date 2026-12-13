@@ -34,7 +34,7 @@ This table is the complete list of saved keys. Everything below — the unknown-
 | `--review-mode <series\|parallel>` | `review-mode` | `series` or `parallel` | `series` | the review commands except `/do:rpr` |
 | `--reviewer-applies` / `--no-reviewer-applies` | `reviewer-applies` | `true` / `false` | `false` | the review commands |
 | `--review-stop-on-findings` / `--review-stop-on-clean` / `--review-stop-all` | `review-stop-mode` | `on-findings` / `on-clean` / `all` | `all` | the review commands except `/do:rpr` |
-| `--issues-label <name>` | `issues-label` | string, verbatim | `plan` | every command that files or reads tracker issues |
+| `--issues-label <name>` | `issues-label` | string, verbatim | unset (no scoping label) | every command that files or reads tracker issues |
 | `--depfree-allow <patterns>` | `depfree-allow` | array of strings | `[]` | `/do:depfree`, in every mode |
 | `--self` / `--no-self` | `self` | `true` / `false` | `false` (any author) | `/do:next` |
 | `--collaborators` / `--no-collaborators` | `collaborators` | `true` / `false` | `false` (any author) | `/do:next` |

@@ -18,7 +18,7 @@ Parse `$ARGUMENTS` for:
 - **`--scan-only`**: run Phases 0–2 only. No worktree, no code changes, no PR; every surviving finding is filed as a tracker issue before the run exits (Phase 2).
 - **`--no-merge`**: stop after the PR is opened; skip CI verification, the review loop and the merge.
 - **`--heavy`**, **`--extreme`**: raise the removal bar (see Modes). `--extreme` includes everything `--heavy` does, so passing both is the same as `--extreme`. Set `DEPFREE_MODE` to `extreme`, `heavy` or `default` accordingly.
-- **`--issues-label <name>`**: the label on the tracker issues that deferred removals are filed as. Set `PLAN_LABEL` from the flag, else the saved `issues-label` default, else `plan`. A saved `issues` key is ignored.
+- **`--issues-label <name>`**: optional scoping label added to the tracker issues that deferred removals are filed as. Set `PLAN_LABEL` from the flag, else the saved `issues-label` default, else empty (no extra scoping label). A saved `issues` key is ignored.
 - **`--issues`** / **`--no-issues`** (both deprecated; PLAN.md mode was removed and work is recorded only in the issue tracker): accept `--issues` and print once that it is now the default and can be dropped; abort on `--no-issues` saying it is no longer supported.
 - **Specific packages**: limit the audit to the named packages (e.g. `chalk dotenv`).
 

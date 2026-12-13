@@ -12,7 +12,7 @@ Parse `$ARGUMENTS` before discovery. Record explicit flags separately so saved d
 | `--no-merge` | Stop publication after PR creation; skip CI/review/merge, then safely finalize without touching local edits. |
 | `--issues` | Deprecated no-op; print once: `--issues is now the default (PLAN.md mode was removed); the flag can be dropped.` |
 | `--no-issues` | Abort: `--no-issues is no longer supported: PLAN.md mode was removed. slashdo records work only in the project's issue tracker.` |
-| `--issues-label <name>` | Set `PLAN_LABEL`; otherwise the saved `issues-label` key, then `plan`. |
+| `--issues-label <name>` | Optional scoping label. Set `PLAN_LABEL` from the flag, else the saved `issues-label` key, else empty (no extra scoping label). |
 | `--reviewer-applies` | `REVIEWER_APPLIES=true`; the `codex` pass lets that CLI apply fixes (the only verified write-isolated profile); the loop keeps every other reviewer review-only. |
 | Paths / focus areas | Restrict every audit and remediation phase to the requested scope. |
 
