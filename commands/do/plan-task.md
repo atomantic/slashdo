@@ -290,10 +290,10 @@ in the backlog is always a valid stopping point.
 
 ## Notes
 
-- **Outside `/do:replan`'s scope by default.** `/do:replan` only triages issues
-  carrying `PLAN_LABEL`, and this command doesn't apply that label on its own. Pass
-  `--label <name>` with the saved `issues-label` default (or `plan`) if a filed issue
-  should show up in that triage; otherwise it stays a normal tracker issue, claimable
-  directly via `/do:next #<number>`.
+- **No extra scoping label by default.** `/do:replan` triages all open issues
+  by default, so filed issues appear in the backlog without any extra scoping
+  label. If this repo opts into a curated queue via `--issues-label <name>`, pass
+  `--label <name>` if a filed issue should belong to that scoped queue; otherwise
+  it stays a normal tracker issue, claimable directly via `/do:next #<number>`.
 - **No AI-attribution noise** in the issue body — write it as a human engineer would
   (the same rule slashdo applies to commits and PRs).

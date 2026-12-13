@@ -21,7 +21,7 @@ Then apply any saved defaults (set via `/do:config`) to `review-with` / `reviewe
 
 !`cat ~/.claude/lib/review-config-defaults.md 2>/dev/null || cat "$(dirname "$(readlink -f .claude/commands/do/rpr.md)")/../../lib/review-config-defaults.md"`
 
-Parse `$ARGUMENTS` for `--issues-label <name>`: a deferred finding (see Finding Disposition) is filed as a tracker issue on GitHub, GitLab or Jira (`/do:config --tracker`). Set `PLAN_LABEL` from `--issues-label`, else the saved `issues-label` default, else `plan` (a saved `issues` key is ignored). `--issues` is a deprecated no-op (filing issues is the only mode now; say so once), and `--no-issues` aborts with `--no-issues is no longer supported: PLAN.md mode was removed.`
+Parse `$ARGUMENTS` for `--issues-label <name>`: a deferred finding (see Finding Disposition) is filed as a tracker issue on GitHub, GitLab or Jira (`/do:config --tracker`). Set `PLAN_LABEL` from `--issues-label`, else the saved `issues-label` default, else empty (no extra scoping label; a saved `issues` key is ignored). `--issues` is a deprecated no-op (filing issues is the only mode now; say so once), and `--no-issues` aborts with `--no-issues is no longer supported: PLAN.md mode was removed.`
 
 ## Detect Code Host
 

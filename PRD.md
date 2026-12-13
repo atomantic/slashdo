@@ -81,7 +81,7 @@ Aligned with [GOALS.md](./GOALS.md)'s Core Goals:
 | FR-18 | The system MUST provide a multi-reviewer review loop (`--review-with`) that classifies each reviewer's output into a fixed status vocabulary (clean/capped/no-verdict/guardrail/cli-error/push-failed/...) and blocks merge on any non-clean status not explicitly exempted. | Must | A reviewer returning an unparseable verdict blocks merge rather than being treated as clean. |
 | FR-19 | The system MUST provide `/do:better` (and the structurally narrowed `/do:simplify`) for multi-agent DevSecOps/refactor auditing, remediation in an isolated worktree, and per-category PR creation. | Must | `/do:simplify` produces refactor-only PRs with the existing test suite passing unmodified. |
 | FR-20 | The system MUST provide `/do:next` (including `--swarm`) to claim and ship tracker issues via isolated worktrees. | Must | `/do:next --swarm` ships more than one independent issue in a single run without branch collisions. |
-| FR-21 | The system MUST provide `/do:replan` and `/do:plan-task` to keep the tactical backlog (a supported GitHub/GitLab issue tracker or Jira project) current. | Should | `/do:replan` prunes closed items from the tracked `plan`-labeled issue set. |
+| FR-21 | The system MUST provide `/do:replan` and `/do:plan-task` to keep the tactical backlog (a supported GitHub/GitLab issue tracker or Jira project) current. | Should | `/do:replan` prunes completed items from the open issue backlog. |
 | FR-22 | The system MUST provide `/do:help`, listing every installed command with a one-line description and a check for available updates. | Must | `/do:help` output includes every file present in `commands/do/`. |
 
 ### CLI Interface

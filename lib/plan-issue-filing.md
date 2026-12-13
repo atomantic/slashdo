@@ -1,7 +1,7 @@
 # Tracker Issue Filing
 
 How commands file deferred/discovered work as tracker issues. **Requires
-[plan-issue-setup.md](./plan-issue-setup.md)** (`CLI_TOOL`, `LABEL_SEP`, `PLAN_LABEL`);
+[plan-issue-setup.md](./plan-issue-setup.md)** (`CLI_TOOL`, `LABEL_SEP`, optional `PLAN_LABEL`);
 with no tracker, file nothing.
 
 ## Fetch existing open issues
@@ -49,7 +49,7 @@ The title is a clean, human-readable task: no `[category]` / `[SEVERITY]` bracke
 and never with an id or slug (❌ `[dry][LOW] …`, ❌ `[security-01] …`). The issue
 number is the ID; metadata goes in labels, each passed as a repeated `--label <name>`:
 
-- **Scope:** always `PLAN_LABEL`.
+- **Scope (optional):** `PLAN_LABEL`, only when explicitly set via `--issues-label` or saved `issues-label`.
 - **Category** (audit findings always carry one): the lowercased category slug, e.g.
   `security`, `dry`, `bugs-perf`, `cognitive-load`.
 - **Severity** (when present): `severity${LABEL_SEP}<critical|high|medium|low>`.
@@ -120,7 +120,7 @@ both filing paths lift each block verbatim into a `--body-file`.
 
 ### 4. Filer agents file, in parallel, one per category
 
-Give each filer its category's surviving ids and spool file, `CLI_TOOL`, `PLAN_LABEL`,
+Give each filer its category's surviving ids and spool file, `CLI_TOOL`, optional `PLAN_LABEL`,
 the label rules, and the `${URL##*/}` capture. A **block** runs from a line matching
 `^<!-- finding <N> -->$` to the next `^<!-- finding ` (or EOF) — **not a bare `^## `**,
 which quoted evidence may contain. The filer takes the `--title` from the block's `title:` line, verbatim,

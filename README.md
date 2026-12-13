@@ -251,7 +251,7 @@ It never merges on a non-clean review aggregate, before checks pass, or over bra
 
 ## Work tracking
 
-slashdo tracks todo items in your project's issue tracker — GitHub or GitLab, auto-detected via an authenticated `gh`/`glab` (Enterprise/self-managed included); other trackers such as Jira are tracked in [#372](https://github.com/atomantic/slashdo/issues/372). `/do:replan` triages issues, `/do:next` claims them, `/do:plan-task` files them, and the audit commands file deferred findings as labeled issues. The stable item ID is the **issue number** (e.g. `#42`). **Legacy `PLAN.md`?** Run `/do:replan` once to migrate its items to labeled issues and retire the file.
+slashdo tracks todo items in your project's issue tracker — GitHub or GitLab, auto-detected via an authenticated `gh`/`glab` (Enterprise/self-managed included); other trackers such as Jira are tracked in [#372](https://github.com/atomantic/slashdo/issues/372). `/do:replan` triages open issues alongside project docs (`GOALS.md`, `PRD.md`, `docs/`), `/do:next` claims them, `/do:plan-task` files them, and the audit commands file deferred findings as tracker issues. The stable item ID is the **issue number** (e.g. `#42`). **Legacy `PLAN.md`?** Run `/do:replan` once to migrate its items to tracker issues and retire the file.
 
 ```
 /do:replan                            # triage the tracker (close done/stale, file new work)
@@ -265,7 +265,7 @@ slashdo tracks todo items in your project's issue tracker — GitHub or GitLab, 
 
 | Flag | Default | What it does |
 |:---|:---|:---|
-| `--issues-label <name>` | `plan` | The label that scopes which issues are plan items |
+| `--issues-label <name>` | unset — all open issues | Optional label that scopes which issues are triaged/auto-picked and is stamped on newly filed issues |
 | `--model <tier>[,…]` | off — any tier | (`/do:next`) Claim only issues hinted `model:light`/`medium`/`heavy`. `none` matches untiered issues |
 | `--effort <level>[,…]` | off — any level | (`/do:next`) Claim only issues hinted `effort:low`/`medium`/`high`/`xhigh`/`max`. `none` matches unlabelled issues |
 | `--self` / `--no-self` | off — any author | (`/do:next`) Claim only issues **you** filed (`@me`). Explicit `#<num>` for someone else is refused |
@@ -274,7 +274,7 @@ slashdo tracks todo items in your project's issue tracker — GitHub or GitLab, 
 
 **Claim only collaborator-authored issues (`--collaborators`)** checks the **live** collaborator list from the host API, unioned with the **Extra trusted authors** list (`--trusted-authors`, e.g. `howlingmime,Joebok`). `--self` is the stricter `@me`-only variant.
 
-**`/do:next` is label-agnostic by default** — `--issues-label` scopes the commands that *file or triage* plan items, but a bare `/do:next` claims the oldest open issue regardless of label. Pass `--issues-label <name>` (or save it) to restrict auto-pick to a curated queue.
+**All commands are label-agnostic by default** — `/do:replan` triages all open issues alongside project docs (`GOALS.md`, `PRD.md`, `docs/`), `/do:next` claims the oldest open issue regardless of label, and filing commands do not stamp a default `plan` label. Pass `--issues-label <name>` (or save it with `/do:config`) to opt into a curated queue label.
 
 **Dispatch hints (`model:` + `effort:`)** let issues carry a recommendation for how to run the work; `/do:plan-task` infers them, `/do:next --model`/`--effort` filter the queue, and `--swarm[=N]` dispatches each worker at its own issue's tier (default 3 agents, clamped `1..6`) — name the issues yourself with `--swarm #12 #14 #15`. GitLab writes them as scoped labels (`model::light`, double-colon). See [docs/work-tracking.md](docs/work-tracking.md) for the full rationale, the epic-aware claiming rule, and swarm's scheduling behavior.
 
@@ -285,7 +285,7 @@ Rather than passing flags every time, save them once and let future commands pic
 ```
 /do:config --review-with=claude,codex,cursor[gpt-5]~effort=max,opencode[provider/model],ollama[qwen2.5-coder:32b]
 /do:config --review-models codex=o3,claude=opus,cursor=gpt-5,opencode=provider/model
-/do:config --issues-label plan
+/do:config --issues-label backlog
 /do:config --merge --merge-method squash
 /do:config --self
 /do:config --collaborators
@@ -298,7 +298,7 @@ Rather than passing flags every time, save them once and let future commands pic
 | `/do:config` (or `--show`) | Print the current global + per-project defaults and the effective merged values |
 | `/do:config --review-with=… [--review-iterations=N] [--review-mode=…] […]` | Save review-loop defaults (validated with the same rules the review commands use) |
 | `/do:config --review-models <agent>=<model>,…` | Save the default model per reviewer. Merges key-by-key — setting one agent leaves the others intact; an empty value (`codex=`) clears one |
-| `/do:config --issues-label=<name>` | Save the label that scopes which issues are plan items (default `plan`) |
+| `/do:config --issues-label=<name>` | Save an optional label that scopes which issues are triaged/auto-picked and is stamped when filing (default: unset) |
 | `/do:config --self\|--no-self` | Save the self-only issue gate for `/do:next` |
 | `/do:config --collaborators\|--no-collaborators` | Save the collaborators-only issue gate for `/do:next` (union `--trusted-authors`) |
 | `/do:config --trusted-authors <list>` | Save extra trusted authors unioned into the collaborators gate; `none` clears |

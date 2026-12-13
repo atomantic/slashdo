@@ -4,7 +4,7 @@ Thanks for considering a contribution. slashdo is a small, actively-maintained p
 
 ## Before you start
 
-- **Bugs and feature ideas**: [open an issue](https://github.com/atomantic/slashdo/issues). For anything beyond a trivial fix, opening an issue first (or commenting on an existing one) before writing code avoids duplicated effort — the project tracks its roadmap as `plan`-labeled issues rather than in `PLAN.md`.
+- **Bugs and feature ideas**: [open an issue](https://github.com/atomantic/slashdo/issues). For anything beyond a trivial fix, opening an issue first (or commenting on an existing one) before writing code avoids duplicated effort — the project tracks its roadmap as open issues rather than in `PLAN.md`.
 - **Small, obvious fixes** (typos, broken links, a clearly wrong flag description): a PR without a prior issue is fine.
 
 ## Project structure
