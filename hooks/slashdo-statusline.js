@@ -24,16 +24,24 @@ process.stdin.on('end', () => {
     const model = data.model?.display_name || 'Claude';
     const dir = data.workspace?.current_dir || process.cwd();
     const session = data.session_id || '';
-    const remaining = data.context_window?.remaining_percentage;
+    const window = data.context_window || {};
+    const remaining = window.remaining_percentage;
 
-    // Context window display (shows USED percentage scaled to usable context)
-    // Claude Code reserves ~16.5% for autocompact buffer, so usable context
-    // is 83.5% of the total window. We normalize to show 100% at that point.
-    const AUTO_COMPACT_BUFFER_PCT = 16.5;
+    // Claude Code 2.1.336+ reports percentages against the auto-compact
+    // window (or the full window when compaction is off). Older versions
+    // reported the full context. Neither needs a guessed extra reserve.
+    // https://code.claude.com/docs/en/statusline#context-window-fields
+    const reportedUsed = Number.isFinite(window.used_percentage) ? window.used_percentage
+      : Number.isFinite(remaining) ? 100 - remaining : null;
     let ctx = '';
-    if (remaining != null) {
-      const usableRemaining = Math.max(0, ((remaining - AUTO_COMPACT_BUFFER_PCT) / (100 - AUTO_COMPACT_BUFFER_PCT)) * 100);
-      const used = Math.max(0, Math.min(100, Math.round(100 - usableRemaining)));
+    if (reportedUsed !== null) {
+      const used = Math.max(0, Math.min(100, Math.round(reportedUsed)));
+      const fullUsed = Number.isFinite(window.total_input_tokens) && Number.isFinite(window.context_window_size)
+        && window.context_window_size > 0
+        ? Math.max(0, Math.min(100, Math.round(window.total_input_tokens * 100 / window.context_window_size))) : null;
+      // The two numbers differ when the reported auto-compact window is
+      // smaller than the model's full context. Make that distinction visible.
+      const fullLabel = fullUsed !== null && Math.abs(used - fullUsed) > 1 ? ` compact · ${fullUsed}% full` : '';
 
       // Write context metrics to bridge file for context-monitor hooks
       if (session) {
@@ -42,8 +50,9 @@ process.stdin.on('end', () => {
           const bridgePath = path.join(os.tmpdir(), `claude-ctx-${safeSession}.json`);
           const bridgeData = JSON.stringify({
             session_id: session,
-            remaining_percentage: remaining,
+            remaining_percentage: Number.isFinite(remaining) ? remaining : 100 - used,
             used_pct: used,
+            ...(fullUsed !== null ? { full_used_pct: fullUsed } : {}),
             timestamp: Math.floor(Date.now() / 1000)
           });
           fs.writeFileSync(bridgePath, bridgeData);
@@ -58,13 +67,13 @@ process.stdin.on('end', () => {
 
       // Color based on usable context thresholds
       if (used < 50) {
-        ctx = ` \x1b[32m${bar} ${used}%\x1b[0m`;
+        ctx = ` \x1b[32m${bar} ${used}%${fullLabel}\x1b[0m`;
       } else if (used < 65) {
-        ctx = ` \x1b[33m${bar} ${used}%\x1b[0m`;
+        ctx = ` \x1b[33m${bar} ${used}%${fullLabel}\x1b[0m`;
       } else if (used < 80) {
-        ctx = ` \x1b[38;5;208m${bar} ${used}%\x1b[0m`;
+        ctx = ` \x1b[38;5;208m${bar} ${used}%${fullLabel}\x1b[0m`;
       } else {
-        ctx = ` \x1b[5;31m💀 ${bar} ${used}%\x1b[0m`;
+        ctx = ` \x1b[5;31m💀 ${bar} ${used}%${fullLabel}\x1b[0m`;
       }
     }
 
