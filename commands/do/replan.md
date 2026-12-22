@@ -64,12 +64,13 @@ Parse `$ARGUMENTS` for:
 ## Phase 1: Automated Evidence Gathering
 
 Source the item list once, up front:
-- When `PLAN_LABEL` is empty (default): `gh issue list --state open --limit 1000 --json number,title,body,labels,createdAt,updatedAt` (glab: `glab issue list --state opened --output json --per-page 100`; Jira: "List issues" with no labels).
+- When `PLAN_LABEL` is empty (default): `gh issue list --state open --limit 1000 --json number,title,body,labels,createdAt,updatedAt` (glab: `glab issue list --output json --per-page 100 --page <n>`; Jira: "List issues" with no labels).
 - When `PLAN_LABEL` is set: add `--label <PLAN_LABEL>` (Jira: "List issues" with `"$PLAN_LABEL"`).
 
-GitLab's `--per-page` maxes out at 100 with no "give me everything" pagination for
-a plain issue list; `--issues-label` keeps a busy GitLab tracker under it (Jira's
-`created`/`updated` fields stand in below). Only **open** in-scope issues are
+`glab` lists open issues unless told otherwise (it has no `--state` flag) and
+returns at most 100 per page: fetch `--page 1`, `2`, … until a page returns fewer
+than 100, here and for every other GitLab issue list in this command. Jira's
+`created`/`updated` fields stand in below. Only **open** in-scope issues are
 triaged. Also read project docs (`GOALS.md`, `PRD.md`, `README.md`, `docs/`)
 alongside the open issues to understand the current plan and priorities. For
 Agent 5's drift dating, use each issue's `createdAt` as the `<item-date>`; use
@@ -220,7 +221,7 @@ which files through its "File one issue" block and closes by transition):
 **Dedup before every create.** Fetch the open issues once
 ([lib/plan-issue-filing.md](../../lib/plan-issue-filing.md) "Fetch existing open issues" —
 `gh issue list --state open --limit 1000 --json number,title,labels,body`, glab:
-`glab issue list --state opened --per-page 100 -F json`) as `EXISTING_ISSUES`.
+`glab issue list --output json --per-page 100 --page <n>`, all pages) as `EXISTING_ISSUES`.
 Before filing a migration candidate or a new suggestion, check whether an open
 issue already covers it — match on the same file path/symbol or a clearly
 equivalent title, not just an exact string. On a match, **skip creation** and
@@ -311,7 +312,7 @@ filed (or matched to an existing issue) in Phase 3:
   `Future` roadmap entries) and leave the rest — the user may keep other notes there.
 
 Then print the open backlog (`gh issue list --state open --limit 1000`,
-glab: `glab issue list --state opened --per-page 100`, adding `--label <PLAN_LABEL>`
+glab: `glab issue list --per-page 100 --page <n>`, all pages, adding `--label <PLAN_LABEL>`
 only when `PLAN_LABEL` is set) as the post-replan backlog.
 
 ## Phase 5: Absorb GOALS.md Violations

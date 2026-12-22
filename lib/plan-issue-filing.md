@@ -9,7 +9,8 @@ with no tracker, file nothing.
 Record `EXISTING_ISSUES` up front for dedup — **all** open issues, so duplicates
 under another label are caught:
 `gh issue list --state open --limit 500 --json number,title,labels,body`
-(glab: `glab issue list --state opened --per-page 100 -F json`). A command that files
+(glab: `glab issue list --output json --per-page 100 --page <n>`, open issues by default,
+paging until a page returns fewer than 100). A command that files
 only a handful of items and never otherwise needs the backlog may instead dedup each
 candidate with `gh`/`glab issue list --search "<keywords>"` (e.g. `/do:plan-task`).
 

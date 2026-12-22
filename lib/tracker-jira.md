@@ -455,8 +455,8 @@ wants one.
   then read `<KEY>` back with that filter — if `<BLOCKER>` is not listed as its
   blocker, `jira issue unlink <KEY> <BLOCKER>` and keep the body line alone.
 - **Rewrite** (interactive drift "Replan") — `issue_body --set <KEY> <text>`.
-- **Post-replan backlog** — `jira issue list -p "$JIRA_PROJECT" -q 'statusCategory != Done' --plain --columns key,summary,status`
-  (append `AND labels = "<PLAN_LABEL>"` only when `PLAN_LABEL` is set) under the empty-result rule.
+- **Post-replan backlog** — "List issues" with `STATE_JQL="statusCategory != Done"`
+  (plus `"$PLAN_LABEL"` when set); print each key, summary and status.
 
 ### `/do:plan-task` and `/do:goals` on Jira
 

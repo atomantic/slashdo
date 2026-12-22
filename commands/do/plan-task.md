@@ -126,7 +126,7 @@ has one, and work from the map it reports; a one-file tweak doesn't need one.
 Unless `--no-dedup` is set, search for issues that might already cover this work —
 once Phase 1 has grounded the task, so the search terms are real file/symbol names,
 not the raw request: `gh issue list --state open --search "<key terms>" --json
-number,title,labels,body --jq '.'` (glab: `glab issue list --state opened --search
+number,title,labels,body --jq '.'` (glab: `glab issue list --search
 "<key terms>" --output json`; Jira: `issue_search <key terms>`), per
 [lib/plan-issue-filing.md](../../lib/plan-issue-filing.md) "Fetch existing open
 issues" (a command filing at most one item may dedup with a targeted search instead
@@ -219,7 +219,9 @@ surfaced still stops to ask rather than filing a vague issue**.
 Suggest labels so the issue is filterable (labels, not title brackets). Keep it light —
 a **type/category label** the repo already uses when one obviously fits (`bug`,
 `enhancement`/`feature`, `docs`, `chore`, `area${LABEL_SEP}<x>`), plus any from
-`--label`. Prefer labels that **already exist** in `EXISTING_LABELS` (Phase 0) over
+`--label`, plus the saved `issues-label` default when one is configured (the
+per-project `.slashdo.json` `defaults` over the global
+`~/.claude/.slashdo-config.json`), so the queue it scopes includes this issue. Prefer labels that **already exist** in `EXISTING_LABELS` (Phase 0) over
 inventing new taxonomy — including matching its separator: if the repo's own `area`
 labels already use `:` (or `::`), follow that convention rather than `$LABEL_SEP`
 for this one, since a mismatched separator makes it a different, unfilterable label.
@@ -291,9 +293,8 @@ in the backlog is always a valid stopping point.
 ## Notes
 
 - **No extra scoping label by default.** `/do:replan` triages all open issues
-  by default, so filed issues appear in the backlog without any extra scoping
-  label. If this repo opts into a curated queue via `--issues-label <name>`, pass
-  `--label <name>` if a filed issue should belong to that scoped queue; otherwise
-  it stays a normal tracker issue, claimable directly via `/do:next #<number>`.
+  by default, so filed issues appear in the backlog without one. A saved
+  `issues-label` is applied in Phase 4; for a queue scoped only by a typed
+  `--issues-label <name>`, pass `--label <name>` here.
 - **No AI-attribution noise** in the issue body — write it as a human engineer would
   (the same rule slashdo applies to commits and PRs).
