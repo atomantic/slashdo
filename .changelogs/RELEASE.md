@@ -1,28 +1,34 @@
-# Release v4.8.0
+# Release v4.9.0
 
-Released: 2026-12-12
+Released: 2026-12-22
 
 ## Highlights
 
-- `/do:next --swarm` workers now open their PRs as drafts. The orchestrator marks each one ready only after its review gate passes, so nothing that merges green PRs can land one before it has been reviewed.
-- `/do:next` re-checks an issue against the tracker and the current default branch before editing. It skips work that is already resolved, no longer actionable or waiting on an unshipped prerequisite, records why, and moves on to the next eligible issue.
-- Naming an issue no longer overrides its blockers. A named issue still bypasses parking labels and queue filters, but its prerequisites must have shipped before implementation starts.
+- The default `plan` issue label is retired. Commands now work across all open issues and file new ones without a scoping label unless you ask for one.
+- `/do:replan` triages every open issue alongside `GOALS.md`, `PRD.md` and `docs/`, so issues that never carried `plan` are no longer invisible to it.
+- To keep a curated queue, pass `--issues-label <name>` or save it with `/do:config --issues-label <name>`.
+- The Claude Code statusline reports context usage as Claude Code measures it, so it no longer overstates usage by reserving the compaction buffer a second time.
 
-## Swarm PRs
+## Upgrading
 
-- `/do:pr` accepts `--draft` to open a new PR or merge request as a draft. It applies only at creation, is never read from saved defaults and cannot be combined with merging.
-- A PR that is marked ready and then stopped by a failed required check or a conflict goes back to draft. A queued PR, or one waiting only on a required approving review, stays ready.
-- A resumed `/do:next #<issue>` that lands on a draft left by a swarm worker marks it ready after its own review gate passes.
-- Swarm workers wait for slow reviewers instead of cutting them short, use every review round the iteration cap allows, and return `/do:pr`'s aggregate status unchanged.
+- If you relied on the old default, run `/do:config --issues-label plan`. Without it, `/do:replan` can close or label any open issue in the tracker, not only your former `plan` items.
 
-## Claim validation
+## Changed
 
-- Skipped issues release their claim only when it is safe: the claim is still yours, no PR exists and there is no work to preserve. The run summary lists every skipped issue with its reason, even when a later issue ships.
-- Auto-pick continues past a skipped issue with the original filters. A named single issue reports the skip and stops. A swarm worker returns the skip, or a `needs-input` question, to the orchestrator so independent work continues.
-- A renamed file or function no longer stops the run when repository history identifies one replacement. The command asks only when different plausible targets would change the work.
-- Prerequisites are verified in the claim branch itself. A closed predecessor issue or an open PR alone does not count as shipped.
-- GitLab and Jira blocker lookups require exactly one JSON document, so a concatenated or partial response is treated as unresolved rather than unblocked.
+- `/do:replan`, `/do:next`, `/do:review`, `/do:rpr`, `/do:depfree`, `/do:goals` and the `/do:better` family apply a scoping label to filed issues only when `--issues-label` or a saved `issues-label` default supplies one.
+- The simplify audit's memory of rejected refactors is now found by the `rejected-reframing` label, narrowed by your scoping label when you set one.
+
+## Fixed
+
+- The statusline uses the context percentage reported by Claude Code. When the auto-compact window is smaller than the model's full context, it shows both figures, for example `91% compact · 36% full`.
+- The statusline shows no context bar when Claude Code reports no percentage.
+- `/do:plan-task` applies a saved `issues-label` default, so issues it files appear in the queue that label scopes.
+- On GitLab, issue and merge request listings no longer pass a `--state` flag that `glab` does not support, and `/do:replan` pages through more than 100 open issues.
+
+## Internal
+
+- Bumped `softprops/action-gh-release` to 3.0.6 in the release workflow.
 
 ## Full Changelog
 
-[Compare v4.7.0 to v4.8.0](https://github.com/atomantic/slashdo/compare/v4.7.0...v4.8.0)
+[Compare v4.8.0 to v4.9.0](https://github.com/atomantic/slashdo/compare/v4.8.0...v4.9.0)
