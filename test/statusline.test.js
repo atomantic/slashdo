@@ -19,7 +19,7 @@ function runStatusline(input, options = {}) {
 }
 
 describe('slashdo statusline', () => {
-  it('renders the model, directory, and normalized context usage', () => {
+  it('renders the model, directory, and reported context usage', () => {
     const result = runStatusline(JSON.stringify({
       model: { display_name: 'Sonnet' },
       workspace: { current_dir: '/x/y' },
@@ -30,7 +30,33 @@ describe('slashdo statusline', () => {
     assert.equal(result.stderr, '');
     assert.match(result.stdout, /Sonnet/);
     assert.match(result.stdout, /\x1b\[2my\x1b\[0m/);
-    assert.match(result.stdout, /█░{9} 12%/);
+    assert.match(result.stdout, /█░{9} 10%/);
+  });
+
+  it('uses modern compact-window percentages without applying a second reserve', () => {
+    const session = 'statusline-compact-' + process.pid;
+    const bridgePath = path.join(os.tmpdir(), `claude-ctx-${session}.json`);
+    try {
+      const result = runStatusline(JSON.stringify({
+        version: '2.1.355', session_id: session,
+        context_window: { used_percentage: 91, remaining_percentage: 9, context_window_size: 1000000, total_input_tokens: 362000 },
+      }));
+      assert.equal(result.status, 0);
+      assert.match(result.stdout, /█{9}░ 91% compact · 36% full/);
+      assert.doesNotMatch(result.stdout, /100%/);
+      const bridge = JSON.parse(fs.readFileSync(bridgePath, 'utf8'));
+      assert.equal(bridge.used_pct, 91);
+      assert.equal(bridge.remaining_percentage, 9);
+      assert.equal(bridge.full_used_pct, 36);
+    } finally {
+      fs.rmSync(bridgePath, { force: true });
+    }
+  });
+
+  it('shows no context bar when the harness does not report a percentage', () => {
+    const result = runStatusline(JSON.stringify({ context_window: { used_percentage: null, remaining_percentage: null } }));
+    assert.equal(result.status, 0);
+    assert.doesNotMatch(result.stdout, /%/);
   });
 
   it('exits promptly and silently when stdin closes without data', () => {
