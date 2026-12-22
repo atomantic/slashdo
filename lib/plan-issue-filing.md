@@ -1,7 +1,7 @@
 # Tracker Issue Filing
 
 How commands file deferred/discovered work as tracker issues. **Requires
-[plan-issue-setup.md](./plan-issue-setup.md)** (`CLI_TOOL`, `LABEL_SEP`, `PLAN_LABEL`);
+[plan-issue-setup.md](./plan-issue-setup.md)** (`CLI_TOOL`, `LABEL_SEP`, optional `PLAN_LABEL`);
 with no tracker, file nothing.
 
 ## Fetch existing open issues
@@ -9,7 +9,8 @@ with no tracker, file nothing.
 Record `EXISTING_ISSUES` up front for dedup — **all** open issues, so duplicates
 under another label are caught:
 `gh issue list --state open --limit 500 --json number,title,labels,body`
-(glab: `glab issue list --state opened --per-page 100 -F json`). A command that files
+(glab: `glab issue list --output json --per-page 100 --page <n>`, open issues by default,
+paging until a page returns fewer than 100). A command that files
 only a handful of items and never otherwise needs the backlog may instead dedup each
 candidate with `gh`/`glab issue list --search "<keywords>"` (e.g. `/do:plan-task`).
 
@@ -49,7 +50,7 @@ The title is a clean, human-readable task: no `[category]` / `[SEVERITY]` bracke
 and never with an id or slug (❌ `[dry][LOW] …`, ❌ `[security-01] …`). The issue
 number is the ID; metadata goes in labels, each passed as a repeated `--label <name>`:
 
-- **Scope:** always `PLAN_LABEL`.
+- **Scope (optional):** `PLAN_LABEL`, only when explicitly set via `--issues-label` or saved `issues-label`.
 - **Category** (audit findings always carry one): the lowercased category slug, e.g.
   `security`, `dry`, `bugs-perf`, `cognitive-load`.
 - **Severity** (when present): `severity${LABEL_SEP}<critical|high|medium|low>`.
@@ -120,7 +121,7 @@ both filing paths lift each block verbatim into a `--body-file`.
 
 ### 4. Filer agents file, in parallel, one per category
 
-Give each filer its category's surviving ids and spool file, `CLI_TOOL`, `PLAN_LABEL`,
+Give each filer its category's surviving ids and spool file, `CLI_TOOL`, optional `PLAN_LABEL`,
 the label rules, and the `${URL##*/}` capture. A **block** runs from a line matching
 `^<!-- finding <N> -->$` to the next `^<!-- finding ` (or EOF) — **not a bare `^## `**,
 which quoted evidence may contain. The filer takes the `--title` from the block's `title:` line, verbatim,

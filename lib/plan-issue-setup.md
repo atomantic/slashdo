@@ -1,6 +1,6 @@
 # Tracker Issue Setup
 
-Shared setup for commands reading or filing tracker issues; caller resolved `PLAN_LABEL`.
+Shared setup for commands reading or filing tracker issues; caller resolved optional `PLAN_LABEL` (empty unless `--issues-label` or saved `issues-label` was configured).
 Dedup, `--scan-only`, severity/category labels, and bulk filing live in [plan-issue-filing.md](./plan-issue-filing.md).
 
 ## Setup
@@ -27,7 +27,7 @@ Axes are independent. Record **tier names only**, never slugs — resolve per [m
 ## Label colors
 
 Create each label immediately before applying it, passing name and `--color` separately (`glab label create --name <name> --color "#<hex>" 2>/dev/null || true`):
-- `gh label create <PLAN_LABEL> --color 428BCA 2>/dev/null || true`
+- `gh label create <PLAN_LABEL> --color 428BCA 2>/dev/null || true` (only when `PLAN_LABEL` is set)
 - `gh label create <category> --color 0366D6 2>/dev/null || true`
 - `gh label create severity${LABEL_SEP}critical --color B60205 2>/dev/null || true`, `gh label create severity${LABEL_SEP}high --color D93F0B 2>/dev/null || true`, `gh label create severity${LABEL_SEP}medium --color FBCA04 2>/dev/null || true`, `gh label create severity${LABEL_SEP}low --color 0E8A16 2>/dev/null || true`
 - `gh label create model${LABEL_SEP}light --color D4C5F9 2>/dev/null || true`, `gh label create model${LABEL_SEP}medium --color A371F7 2>/dev/null || true`, `gh label create model${LABEL_SEP}heavy --color 6F42C1 2>/dev/null || true`, `gh label create model${LABEL_SEP}ultra --color C2185B 2>/dev/null || true`

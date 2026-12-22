@@ -82,7 +82,7 @@ emails): "filed by me" is `reporter = currentUser()`, "assigned to me" is
 `assignee = currentUser()`.
 
 **Labels.** Jira creates a label on first use and labels have no color, so
-`PLAN_LABEL`, category, `severity:<level>`, and the `model:`/`effort:` dispatch hints
+optional `PLAN_LABEL`, category, `severity:<level>`, and the `model:`/`effort:` dispatch hints
 (`plan-issue-setup.md`) are applied as plain labels, with
 `LABEL_SEP` = `:`. A Jira label cannot contain whitespace: abort filing with
 `Jira labels cannot contain spaces (got: <label>)` rather than rewriting one.
@@ -376,7 +376,7 @@ files deferrals records `TRACKER_AVAILABLE=false` and lists them unfiled, per
 | search dedup (`--search "<keywords>"`) | `issue_search <keywords>` |
 | `gh`/`glab label create` (lazy) | nothing: `label_ensure` is a no-op; labels are applied on create |
 | create + `${URL##*/}` capture | "File one issue" below; the key comes from `--raw`, never the banner |
-| add `PLAN_LABEL` to a reused match | `label_add <KEY> "$PLAN_LABEL"` |
+| add `PLAN_LABEL` to a reused match (when set) | `label_add <KEY> "$PLAN_LABEL"` |
 | comment on an issue | `issue_comment <KEY> <text>` |
 | close with a comment | `issue_close_note <KEY> <text>` (a transition, not a state flag) |
 | bulk filer map `<id> -> #<number>` | `<id> -> PROJ-123`: give each filer `JIRA_PROJECT` and "File one issue" (it re-runs the Pre-flight, which only reads) in place of `CLI_TOOL` and the `${URL##*/}` capture, with the spooled body as `BODY_FILE`; the `429` retry rule is unchanged |
@@ -389,7 +389,7 @@ out of the JQL string never reaches `jira`:
 
 ```bash
 STATE_JQL="<statusCategory != Done | statusCategory = Done>"
-set -- <label>...   # zero or more labels every row must carry, e.g. "$PLAN_LABEL"
+set -- <label>...   # zero or more labels every row must carry (e.g. "$PLAN_LABEL" when set)
 JQL="$STATE_JQL"
 for L in "$@"; do
   case "$L" in ''|*[[:space:]\"\\]*) echo "Jira labels cannot contain spaces or quotes (got: $L)"; exit 1 ;; esac
@@ -407,7 +407,7 @@ Write the body to a file first (it may hold backticks and `$(…)`). Pass the ge
 title as a POSIX single-quoted shell literal, replacing each internal apostrophe with
 `'\''` before wrapping the complete title. Newlines, shell syntax, and heredoc-looking
 lines then remain title data.
-Labels are the filing partial's set — `PLAN_LABEL`, the category, `severity:<level>`,
+Labels are the filing partial's set — optional `PLAN_LABEL`, the category, `severity:<level>`,
 and any dispatch hint, built with `LABEL_SEP` (`:`) — one argument each; a label with
 whitespace aborts the filing rather than being rewritten. The loop appends a `-l` flag
 per label to the argument list and then drops the original words. `PARENT` files an
@@ -437,8 +437,8 @@ wants one.
 ### `/do:replan` on Jira
 
 - **Backlog** — "List issues" with `STATE_JQL="statusCategory != Done"` and
-  `"$PLAN_LABEL"`; `created` dates drift, `updated` measures staleness.
-  `EXISTING_ISSUES` is the same call with no labels.
+  no labels (or `"$PLAN_LABEL"` when `PLAN_LABEL` is set); `created` dates drift,
+  `updated` measures staleness. `EXISTING_ISSUES` is the same call with no labels.
 - **Close** (`confirmed-done`, `epic-done`, or `likely-done`/`stale` when confirmed in `--interactive`) —
   `issue_close_note <KEY> "Closed by /do:replan — <evidence>"`. In Default mode, `likely-done` and `stale` are commented with `issue_comment` and labeled (`label_add <KEY> likely-done` / `label_add <KEY> stale`) rather than auto-closed. A failed transition is
   reported with the key and left open, never retried under another status name.
@@ -455,8 +455,8 @@ wants one.
   then read `<KEY>` back with that filter — if `<BLOCKER>` is not listed as its
   blocker, `jira issue unlink <KEY> <BLOCKER>` and keep the body line alone.
 - **Rewrite** (interactive drift "Replan") — `issue_body --set <KEY> <text>`.
-- **Post-replan backlog** — `jira issue list -p "$JIRA_PROJECT" -q 'statusCategory != Done AND labels = "<PLAN_LABEL>"' --plain --columns key,summary,status`
-  under the empty-result rule.
+- **Post-replan backlog** — "List issues" with `STATE_JQL="statusCategory != Done"`
+  (plus `"$PLAN_LABEL"` when set); print each key, summary and status.
 
 ### `/do:plan-task` and `/do:goals` on Jira
 
@@ -464,13 +464,13 @@ wants one.
   sample the labels already in use: `jira issue list -p "$JIRA_PROJECT" -q 'labels is not EMPTY' --paginate 0:100 --raw`
   under the empty-result rule, then `jq -r '[.[].fields.labels[]] | unique | .[]'`.
 - **Dedup** — `issue_search <keywords>` once per anchor; report a match by key.
-- **File** — "File one issue". `/do:goals` labels each tactical item with
-  `PLAN_LABEL`; `/do:plan-task` applies its inferred and `--label` labels.
+- **File** — "File one issue". `/do:goals` applies `PLAN_LABEL` only when
+  configured; `/do:plan-task` applies its inferred and `--label` labels.
 - **Next step** — suggest `/do:next <KEY>`.
 
 ### Rejected-reframing records (`/do:better --simplify-only`)
 
-Record one with "File one issue" (labels `"$PLAN_LABEL" rejected-reframing`), then
-`issue_close_note <KEY> "<reason>"`. `PRIOR_REJECTIONS` is "List issues" with
-`STATE_JQL="statusCategory = Done"` and those two labels, reading each body with
-`issue_body`.
+Record one with "File one issue" (label `rejected-reframing`, plus `"$PLAN_LABEL"`
+when set), then `issue_close_note <KEY> "<reason>"`. `PRIOR_REJECTIONS` is "List
+issues" with `STATE_JQL="statusCategory = Done"` and `rejected-reframing` (plus
+`"$PLAN_LABEL"` when set), reading each body with `issue_body`.

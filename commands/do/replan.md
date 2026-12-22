@@ -5,7 +5,7 @@ argument-hint: "[--interactive] [--issues-label <name>]"
 
 # Replan Command
 
-Audit the backlog against the codebase, close completed/stale issues, suggest new work, and leave the backlog lean. The backlog lives in your **GitHub/GitLab issue tracker**, or in a **Jira project** (`/do:config --tracker jira`) — only issues carrying `PLAN_LABEL` are plan items.
+Audit the backlog against the codebase and project documentation, close completed/stale issues, suggest new work, and leave the backlog lean. The backlog lives in your **GitHub/GitLab issue tracker**, or in a **Jira project** (`/do:config --tracker jira`) — by default replan triages **all open issues** alongside project docs (`GOALS.md`, `PRD.md`, `docs/`) to understand the current plan; pass `--issues-label <name>` to scope it to a single label.
 
 **Default mode: autonomous** — scan, close and file without asking for approval. The one thing it still asks is a decision an item cannot be filed without (Phase 3). **`--interactive`** pauses after evidence gathering for approval.
 
@@ -15,7 +15,7 @@ Audit the backlog against the codebase, close completed/stale issues, suggest ne
 
 Parse `$ARGUMENTS` for:
 - **`--interactive`**: pause after evidence gathering for approval. Record `INTERACTIVE=true` (default `false`).
-- **`--issues-label <name>`**: the label that scopes which issues are plan items. Record `PLAN_LABEL` (default `plan`); when the flag is absent, take it from the saved `issues-label` default — per-project `.slashdo.json` overrides the global `~/.claude/.slashdo-config.json`, key by key. A saved `issues` key is ignored.
+- **`--issues-label <name>`**: optional label that scopes which issues replan triages and is applied to issues it creates. Record `PLAN_LABEL` from the flag, else the saved `issues-label` default, else empty (no scoping label — replan triages all open issues and files without adding an extra scoping label); per-project `.slashdo.json` overrides the global `~/.claude/.slashdo-config.json`, key by key. A saved `issues` key is ignored.
 - **`--issues`**: deprecated no-op. Print once: `--issues is now the default (PLAN.md mode was removed); the flag can be dropped.` and continue.
 - **`--no-issues`**: abort with `--no-issues is no longer supported: PLAN.md mode was removed. slashdo records work only in the project's issue tracker.`
 
@@ -51,27 +51,30 @@ Parse `$ARGUMENTS` for:
    plus `JIRA_PROJECT` and `LABEL_SEP=:`; its "Serving the backlog and filing
    commands" section (with "`/do:replan` on Jira") then supplies every issue
    operation below — the backlog list, dedup, create, close, comment, labels, epics,
-   and dependencies. `PLAN_LABEL` must be a single word there (no spaces or quotes).
+   and dependencies. When `PLAN_LABEL` is set, it must be a single word there (no spaces or quotes).
    Any other tracker skips this read.
 
 !read lib/tracker-jira.md
 
    Otherwise, stop, naming the tracker, if its tracker gate leaves `TRACKER_CLI`
    empty.
-2. **Ensure the scoping label exists** (skip on Jira, whose labels need no creation). `gh label create <PLAN_LABEL> --color 428BCA --description "Tracked by /do:replan" 2>/dev/null || true` (glab: `glab label create --name <PLAN_LABEL> --color "#428BCA" --description "Tracked by /do:replan" 2>/dev/null || true` — glab requires a color).
+2. **Ensure the scoping label exists (only when `PLAN_LABEL` is set)** (skip when `PLAN_LABEL` is empty, and skip on Jira, whose labels need no creation). `gh label create <PLAN_LABEL> --color 428BCA --description "Tracked by /do:replan" 2>/dev/null || true` (glab: `glab label create --name <PLAN_LABEL> --color "#428BCA" --description "Tracked by /do:replan" 2>/dev/null || true` — glab requires a color).
 3. **Legacy PLAN.md.** If a `PLAN.md` exists, this run migrates it once (Phases 1, 3, 4): its open items become issues and the plan content is removed.
 
 ## Phase 1: Automated Evidence Gathering
 
 Source the item list once, up front:
-`gh issue list --label <PLAN_LABEL> --state open --limit 1000 --json number,title,body,labels,createdAt,updatedAt`
-(glab: `glab issue list --label <PLAN_LABEL> --output json --per-page 100` —
-GitLab's `--per-page` maxes out at 100 with no "give me everything" pagination for
-a plain issue list; `--issues-label` keeps a busy GitLab tracker under it; Jira:
-"List issues" with `"$PLAN_LABEL"`, whose `created`/`updated` fields stand in
-below). Only
-**open** labeled issues are triaged. For Agent 5's drift dating, use each issue's `createdAt` as the
-`<item-date>`; use `updatedAt` for the Phase 2 staleness window.
+- When `PLAN_LABEL` is empty (default): `gh issue list --state open --limit 1000 --json number,title,body,labels,createdAt,updatedAt` (glab: `glab issue list --output json --per-page 100 --page <n>`; Jira: "List issues" with no labels).
+- When `PLAN_LABEL` is set: add `--label <PLAN_LABEL>` (Jira: "List issues" with `"$PLAN_LABEL"`).
+
+`glab` lists open issues unless told otherwise (it has no `--state` flag) and
+returns at most 100 per page: fetch `--page 1`, `2`, … until a page returns fewer
+than 100, here and for every other GitLab issue list in this command. Jira's
+`created`/`updated` fields stand in below. Only **open** in-scope issues are
+triaged. Also read project docs (`GOALS.md`, `PRD.md`, `README.md`, `docs/`)
+alongside the open issues to understand the current plan and priorities. For
+Agent 5's drift dating, use each issue's `createdAt` as the `<item-date>`; use
+`updatedAt` for the Phase 2 staleness window.
 
 **Migration candidates + open-question detection.** If a legacy `PLAN.md` exists,
 every open item in it (`- [ ]`, plus open prose/numbered roadmap entries) is a
@@ -131,7 +134,7 @@ command -v jq >/dev/null 2>&1 || {
 
 ## Phase 2: Auto-Triage
 
-Using agent results, classify every open `PLAN_LABEL` issue. Staleness is measured from the issue's `updatedAt`.
+Using agent results, classify every open in-scope issue. Staleness is measured from the issue's `updatedAt`.
 
 | Status | Criteria | Action |
 |--------|----------|--------|
@@ -212,23 +215,23 @@ which files through its "File one issue" block and closes by transition):
 - **comment** — `gh issue comment <n> --body "<text>"` (glab: `glab issue note <n> -m "<text>"`)
 - **close with a comment** — `gh issue close <n> --comment "<text>"` (glab: the note above, then `glab issue close <n>`)
 - **label** — create the label, then add it: `gh label create <label> --color <hex> 2>/dev/null || true` and `gh issue edit <n> --add-label <label>` (glab: `glab label create --name <label> --color "#<hex>" 2>/dev/null || true` and `glab issue update <n> --label <label>`). Colors: `likely-done` `0E8A16`, `stale` `D4C5F9`, `drift` `E8A33D`, `needs-decision` `FBCA04`.
-- **create** — `gh issue create --title "<title>" --body "<body incl. any ## Decision>" --label <PLAN_LABEL>` (glab: `glab issue create --title "<title>" --description "<body>" --label <PLAN_LABEL>`); capture the returned number.
+- **create** — `gh issue create --title "<title>" --body "<body incl. any ## Decision>"` (glab: `glab issue create --title "<title>" --description "<body>"`), appending `--label <PLAN_LABEL>` only when `PLAN_LABEL` is set; capture the returned number.
 - **rewrite** — `gh issue edit <n> --body "<body>"` (glab: `glab issue update <n> --description "<body>"`)
 
 **Dedup before every create.** Fetch the open issues once
 ([lib/plan-issue-filing.md](../../lib/plan-issue-filing.md) "Fetch existing open issues" —
 `gh issue list --state open --limit 1000 --json number,title,labels,body`, glab:
-`glab issue list --state opened --per-page 100 -F json`) as `EXISTING_ISSUES`.
+`glab issue list --output json --per-page 100 --page <n>`, all pages) as `EXISTING_ISSUES`.
 Before filing a migration candidate or a new suggestion, check whether an open
 issue already covers it — match on the same file path/symbol or a clearly
 equivalent title, not just an exact string. On a match, **skip creation** and
 reuse that issue's `#<number>` (optionally comment if the new item adds detail).
-`EXISTING_ISSUES` is **every** open issue, not just `PLAN_LABEL`-scoped ones, so
-a reused match may not carry `PLAN_LABEL` yet — **add it**
-(`gh issue edit <n> --add-label <PLAN_LABEL>`; glab:
+`EXISTING_ISSUES` is **every** open issue (the same list as Phase 1 when
+`PLAN_LABEL` is empty). When `PLAN_LABEL` is set, a reused match may not carry
+it yet — **add it** (`gh issue edit <n> --add-label <PLAN_LABEL>`; glab:
 `glab issue update <n> --label <PLAN_LABEL>`) so Phase 4's backlog print and
-future replan runs actually see it; skip the add if it already carries the
-label. Only file when nothing existing covers it.
+future scoped replan runs see it; skip the add if `PLAN_LABEL` is empty or the
+issue already carries it. Only file when nothing existing covers it.
 
 ### Default Mode (autonomous)
 
@@ -250,10 +253,11 @@ human confirmation:**
   reused) for the summary.
 
 The audit trail is the issue's close/comment event — **not** git log. Then print a
-brief summary (list the actual numbers):
+brief summary (list the actual numbers; include `(label: {PLAN_LABEL})` on the
+heading when `PLAN_LABEL` is set):
 
 ```
-Replan complete (label: {PLAN_LABEL}):
+Replan complete:
 - Closed {N} confirmed-done issue(s): #a, #b, …
 - Flagged {M} likely-done issue(s) (labeled `likely-done`, re-run with --interactive to close): #c, …
 - Flagged {S} stale issue(s) (labeled `stale`, re-run with --interactive to close): #d, …
@@ -307,8 +311,9 @@ filed (or matched to an existing issue) in Phase 3:
 - **Otherwise remove only the plan sections** (checkbox lists, `Next Up` / `Backlog` /
   `Future` roadmap entries) and leave the rest — the user may keep other notes there.
 
-Then print the open labeled set (`gh issue list --label <PLAN_LABEL> --state open --limit 1000`,
-glab: `glab issue list --label <PLAN_LABEL> --per-page 100`) as the post-replan backlog.
+Then print the open backlog (`gh issue list --state open --limit 1000`,
+glab: `glab issue list --per-page 100 --page <n>`, all pages, adding `--label <PLAN_LABEL>`
+only when `PLAN_LABEL` is set) as the post-replan backlog.
 
 ## Phase 5: Absorb GOALS.md Violations
 
@@ -332,4 +337,4 @@ If nothing on disk changed, there is no commit. Do not push unless explicitly as
 
 ## Notes
 
-- If there are no open `PLAN_LABEL` issues (and no PLAN.md to migrate), the opportunity scan is the run's whole output. Suggest only what is worth filing; an empty scan is a fine result for a lean backlog.
+- If there are no open in-scope issues (and no PLAN.md to migrate), the opportunity scan is the run's whole output. Suggest only what is worth filing; an empty scan is a fine result for a lean backlog.

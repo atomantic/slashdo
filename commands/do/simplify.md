@@ -28,7 +28,7 @@ Argument handling:
 - `--strict` / `--nuclear` is implied (`SIMPLIFY_ONLY=true` sets `STRICT_MODE=true`); passing it explicitly changes nothing.
 - Every other `do:better` flag works as documented: `--scan-only` stops after the narrowed plan, `--interactive` prompts at each gate, `--no-merge` stops publication after PR creation and leaves the original checkout untouched, and the review flags (`--review-with`, `--review-mode`, `--review-iterations`, `--review-stop-on-*`, `--reviewer-applies`) drive the Phase 6 loop.
 - `--report-only` returns findings inline without edits or tracker writes. It replaces all filing rules.
-- Otherwise, deferred findings are filed as tracker issues (`--issues-label <name>` sets the label). To audit and file the work without touching your code, use `--scan-only` — it remediates nothing, so **every** surviving finding is filed as a labeled issue, and those issues are the run's entire output.
+- Otherwise, deferred findings are filed as tracker issues (optional `--issues-label <name>` adds a scoping label). To audit and file the work without touching your code, use `--scan-only` — it remediates nothing, so **every** surviving finding is filed as an issue, and those issues are the run's entire output.
 
 ## Notes
 
