@@ -134,7 +134,7 @@ AGY_ENH_MODEL="${ENH_MODEL:-${AGY_REVIEW_MODEL:-}}"
 For an `agy` entry, resolve `AGY_ENH_MODEL` against the live roster before its
 launch, exactly as the model pin in `lib/local-agent-agy.md` does (run `agy models`
 once as its own command, pick a leveled entry from that listing, and default to the
-newest `Flash` family at High). Do not fill it from a remembered model name: agy
+family that file's roster-default rule picks, at High). Do not fill it from a remembered model name: agy
 rejects any name its current roster does not list. Skip the roster call for every
 other agent.
 
