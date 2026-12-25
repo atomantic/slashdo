@@ -224,7 +224,7 @@ Every pass ends in the shared fix tail, which holds the apply rules and steps 4â
 
    When `REVIEWER_APPLIES=false`, also take the runner's Snapshot and keep the `RUN_STATE_DIR`, `RUN_STATE_SUM` and `RUNNER_SUM` it prints. This is defense in depth on top of enforced isolation, never a replacement for it. Skip the Snapshot when `REVIEWER_APPLIES=true`, where writes are the expected outcome, but still record `RUNNER_SUM` yourself: `RUNNER_SUM=$(cd / && GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null git hash-object --no-filters -- ~/.claude/lib/local-cli-runner.sh)`. Every background `wait` call begins with the runner-hash check against it, and it would otherwise fail on an unchanged script.
 
-2. **Invoke the chosen reviewer**, capturing its output to a log so context stays clean. If the recipe replaces this Bash launch (claude under Claude Code), follow the recipe and go to Step 3. Run any recipe pre-launch step first (claude: stdin preparation; grok: its prompt file), and stop this pass if it set `STATUS=no-verdict`.
+2. **Invoke the chosen reviewer**, capturing its output to a log so context stays clean. If the recipe replaces this Bash launch (claude under Claude Code), follow the recipe and go to Step 3. Run any recipe pre-launch step first (claude: stdin preparation; grok: its prompt file; agy: jq availability), and stop this pass if it set `STATUS=no-verdict`.
 
    Launch with the runner's **Launch**, then its `wait` after a background launch, with `RUN_TAG="local-review-${REVIEW_AGENT}"`. Set `PROMPT_ON_STDIN="$LOCAL_PROMPT"` for `cmd` (its recipe), and `PROMPT_ON_STDIN=""` for every other reviewer.
 

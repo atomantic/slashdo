@@ -33,6 +33,8 @@ fi
 
 In agy 1.6.4, [print mode](https://antigravity.google/docs/cli/headless/) supports live NDJSON via `--output-format stream-json`. The [CLI reference](https://antigravity.google/docs/cli/reference/) also documents `--no-server` (embedded server) and `--settings` (session-only overrides from inline JSON or a file). Check the installed CLI help before use. Keep `--disable-slash-commands` so diff content cannot expand as a slash command or skill. agy 1.6.4 warns that `--mode plan` has no effect with slash command expansion disabled. Use the prompt-only review recipe with Steps 1/3's snapshot and restore backstop. The terminal sandbox permits workspace writes, so it does not provide read-only isolation.
 
+Before launching, check `command -v jq`. If it is missing, set `STATUS=no-verdict` with a diagnostic that agy verdict extraction requires jq, and skip the launch.
+
 `{INVOCATION}`:
 
 ```bash
