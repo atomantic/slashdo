@@ -133,10 +133,7 @@ AGY_ENH_MODEL="${ENH_MODEL:-${AGY_REVIEW_MODEL:-}}"
 
 For an `agy` entry, resolve `AGY_ENH_MODEL` against the live roster before its
 launch, exactly as the model pin in `lib/local-agent-agy.md` does (run `agy models`
-once as its own command, pick a leveled entry from that listing, and default to the
-family that file's roster-default rule picks, at High). Do not fill it from a remembered model name: agy
-rejects any name its current roster does not list. Skip the roster call for every
-other agent.
+once as its own command). Keep an exact leveled match. For a base completion or roster default, prefer Medium, then Low, then High among listed variants. For the roster default, prefer the newest eligible Flash family, then the first eligible Gemini family in listing order outside the Pro, Thinking, and Orchestrator tiers. Skip the roster call for every other agent.
 
 ### Per-agent invocation
 

@@ -136,6 +136,51 @@ describe('review-loop snippet contracts', () => {
     }
   });
 
+  it('extracts agy verdicts from the final result and preserves the raw stream', () => {
+    const { execFileSync } = require('node:child_process');
+    const recipe = readLib('local-agent-agy.md');
+    const invocation = recipe.match(/\n(agy -p [^\n]+)\n/)[1];
+    assert.match(invocation, / --output-format stream-json(?: |$)/);
+    assert.match(invocation, / --disable-slash-commands(?: |$)/);
+
+    const post = readLib('local-agent-review-loop.md')
+      .match(/```bash\n(if \[ "\$REVIEW_AGENT" = agy \] && [\s\S]*?)```/)[1];
+    const tmp = fs.mkdtempSync(path.join(require('os').tmpdir(), 'agy-verdict-'));
+    const log = path.join(tmp, 'review.log');
+    const verdictLog = path.join(tmp, 'review.verdict.log');
+    const run = (stream, exitCode = '0') => {
+      fs.writeFileSync(log, stream);
+      fs.rmSync(verdictLog, { force: true });
+      const paths = execFileSync('bash', ['-c', `REPORT_LOG_FILE=""\n${post}\nprintf '%s\\n%s' "$REPORT_LOG_FILE" "$LOG_FILE"`], {
+        env: { ...process.env, REVIEW_AGENT: 'agy', LOG_FILE: log, EXIT_CODE: exitCode },
+        encoding: 'utf8',
+      }).split('\n');
+      assert.equal(fs.readFileSync(log, 'utf8'), stream);
+      return paths;
+    };
+    const ndjson = (...events) => events.map((event) => JSON.stringify(event) + '\n').join('');
+    const response = 'FINDING 1:\nfile: example.js\nline: 1\nseverity: CRITICAL\ndescription: Wrong result\nfix: Return the computed value';
+    const progress = ndjson(
+      { event: 'init' },
+      { event: 'step_update', step_index: 1, state: 'RUNNING' },
+      { event: 'step_update', step_index: 2, state: 'DONE', duration_seconds: 0.2, usage: { input_tokens: 17 } },
+    );
+    const success = ndjson({ event: 'result', result: { status: 'SUCCESS', response, num_turns: 2 } });
+    const failure = ndjson({ event: 'result', result: { status: 'ERROR', response: 'NO FINDINGS' } });
+    try {
+      assert.deepEqual(run(progress + success), [log, verdictLog]);
+      assert.equal(fs.readFileSync(verdictLog, 'utf8'), response);
+      for (const stream of [progress + failure, progress + success + failure, progress, progress + success + '{', '']) {
+        assert.deepEqual(run(stream), [log, verdictLog]);
+        assert.equal(fs.readFileSync(verdictLog, 'utf8'), '');
+      }
+      assert.deepEqual(run(progress + failure, '1'), ['', log]);
+      assert.equal(fs.existsSync(verdictLog), false);
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+
   it('derives GH_HOST from the one lib partial, never a hand-copied snippet', () => {
     // lib/gh-host.md exists so the Enterprise-safe API host is derived ONCE, with its
     // full 3-step fallback chain. Eight sites used to re-type a shortened 2-step copy
