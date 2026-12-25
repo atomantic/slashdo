@@ -182,7 +182,7 @@ fi
 
 Preserve `EXIT_CODE`.
 
-**agy post-launch** — on a zero exit, extract the response from the last result event only if it reports success. Keep the raw stream as the reported log. An unusable stream or missing `jq` leaves Step 3 an empty verdict log (`no-verdict`). A non-zero exit keeps the raw stream available for `cli-error` diagnostics.
+**agy post-launch** — after the runner verifies the tree in Step 3, extract the response from the last result event only if it reports success. Keep the raw stream as the reported log. An unusable stream or missing `jq` leaves Step 3 an empty verdict log (`no-verdict`). A non-zero exit keeps the raw stream available for `cli-error` diagnostics.
 
 ```bash
 if [ "$REVIEW_AGENT" = agy ] && [ "$EXIT_CODE" = 0 ]; then
@@ -228,7 +228,7 @@ Every pass ends in the shared fix tail, which holds the apply rules and steps 4�
 
    Launch with the runner's **Launch**, then its `wait` after a background launch, with `RUN_TAG="local-review-${REVIEW_AGENT}"`. Set `PROMPT_ON_STDIN="$LOCAL_PROMPT"` for `cmd` (its recipe), and `PROMPT_ON_STDIN=""` for every other reviewer.
 
-   - After capturing `EXIT_CODE`, run any recipe post-launch cleanup (claude: its stdin file; grok: its prompt file and verdict extraction; agy: its verdict extraction). Then run any recipe exit classifier (opencode: provider admission; cursor: workspace trust) **before** the generic branch below.
+   - After capturing `EXIT_CODE`, run any recipe post-launch cleanup (claude: its stdin file; grok: its prompt file and verdict extraction). For agy, defer verdict extraction until Step 3 verifies the tree. Then run any recipe exit classifier (opencode: provider admission; cursor: workspace trust) **before** the generic branch below.
    - If `EXIT_CODE != 0`, no recipe classifier claimed it, and the CLI produced no commits, set `STATUS=cli-error`. Print the last 80 lines of **`$ERR_FILE`** (fall back to `$LOG_FILE` if it is empty), surface both paths, and exit the loop. A timed-out run (the runner's `124` or gave-up case) is `cli-error` with the log paths, never `clean`.
 
 3. **Detect changes and apply fixes** (the logic depends on `{REVIEWER_APPLIES}`):
@@ -241,7 +241,7 @@ Every pass ends in the shared fix tail, which holds the apply rules and steps 4�
 
    **When `REVIEWER_APPLIES=false` (default — orchestrator applies)**:
    - **Enforce the read-only contract before reading the findings.** Run the runner's **Verify and restore**. If it exits non-zero or prints `TREE_STATE=restore-failed`, stop the loop with `STATUS=cli-error` and a warning naming the log. On `TREE_STATE=restored`, print `{REVIEW_AGENT} modified the working tree during a review-only pass — reverted; findings kept` and continue with the findings. A reviewer's product is its findings list, which stays useful even if the reviewer also (wrongly) tried to apply them, and the orchestrator re-derives every fix in this session regardless.
-   - Apply any recipe Step-3 rule now (opencode: a flagged provider-admission denial returns `no-verdict` here; cursor: a flagged workspace-trust refusal returns `skipped`; claude: its subprocess structured verdict is converted to the text contract here, and a missing or invalid one returns `no-verdict`).
+   - Run **agy post-launch** now for agy. Apply any other recipe Step-3 rule (opencode: a flagged provider-admission denial returns `no-verdict` here; cursor: a flagged workspace-trust refusal returns `skipped`; claude: its subprocess structured verdict is converted to the text contract here, and a missing or invalid one returns `no-verdict`).
    - Read `$LOG_FILE` and extract the findings. **For a prompt-driven reviewer, parse a verdict before considering the findings:** after stripping blank lines, the result must be either exactly `NO FINDINGS`, or only one or more complete `FINDING <N>:` blocks. Every block must contain non-empty `file`, numeric `line`, `severity` (`CRITICAL`, `IMPROVEMENT`, or `NIT`), `description`, and `fix` fields. Treat a missing, malformed, or contradictory result (for example, a prose response, an incomplete block, or both `NO FINDINGS` and a finding) as `STATUS=no-verdict`, print the log path, and exit the loop. **Never infer a clean result from prose or an empty log.**
 
      `no-verdict` is inconclusive, not a hard error: the reviewer ran and the tree is fine. Do not report it as `cli-error`, which would stop every remaining reviewer over one chatty CLI and could not be excused by `~opt`.

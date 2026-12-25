@@ -136,8 +136,8 @@ describe('review-loop snippet contracts', () => {
     }
   });
 
-  it('extracts agy verdicts from the final result and preserves the raw stream', () => {
-    const { execFileSync } = require('node:child_process');
+  it('extracts agy verdicts from the final result and preserves the raw stream', (t) => {
+    const { execFileSync, spawnSync } = require('node:child_process');
     const recipe = readLib('local-agent-agy.md');
     const invocation = recipe.match(/\n(agy -p [^\n]+)\n/)[1];
     assert.match(invocation, / --output-format stream-json(?: |$)/);
@@ -148,11 +148,12 @@ describe('review-loop snippet contracts', () => {
     const tmp = fs.mkdtempSync(path.join(require('os').tmpdir(), 'agy-verdict-'));
     const log = path.join(tmp, 'review.log');
     const verdictLog = path.join(tmp, 'review.verdict.log');
-    const run = (stream, exitCode = '0') => {
+    const bash = execFileSync('bash', ['-c', 'command -v bash'], { encoding: 'utf8' }).trim();
+    const run = (stream, exitCode = '0', searchPath = process.env.PATH) => {
       fs.writeFileSync(log, stream);
       fs.rmSync(verdictLog, { force: true });
-      const paths = execFileSync('bash', ['-c', `REPORT_LOG_FILE=""\n${post}\nprintf '%s\\n%s' "$REPORT_LOG_FILE" "$LOG_FILE"`], {
-        env: { ...process.env, REVIEW_AGENT: 'agy', LOG_FILE: log, EXIT_CODE: exitCode },
+      const paths = execFileSync(bash, ['-c', `REPORT_LOG_FILE=""\n${post}\nprintf '%s\\n%s' "$REPORT_LOG_FILE" "$LOG_FILE"`], {
+        env: { ...process.env, PATH: searchPath, REVIEW_AGENT: 'agy', LOG_FILE: log, EXIT_CODE: exitCode },
         encoding: 'utf8',
       }).split('\n');
       assert.equal(fs.readFileSync(log, 'utf8'), stream);
@@ -168,14 +169,20 @@ describe('review-loop snippet contracts', () => {
     const success = ndjson({ event: 'result', result: { status: 'SUCCESS', response, num_turns: 2 } });
     const failure = ndjson({ event: 'result', result: { status: 'ERROR', response: 'NO FINDINGS' } });
     try {
+      assert.deepEqual(run(progress + success, '0', tmp), [log, verdictLog]);
+      assert.equal(fs.readFileSync(verdictLog, 'utf8'), '');
+      assert.deepEqual(run(progress + failure, '1'), ['', log]);
+      assert.equal(fs.existsSync(verdictLog), false);
+      if (spawnSync('jq', ['--version']).status !== 0) {
+        t.diagnostic('jq unavailable. Verified missing-jq and non-zero exit paths.');
+        return;
+      }
       assert.deepEqual(run(progress + success), [log, verdictLog]);
       assert.equal(fs.readFileSync(verdictLog, 'utf8'), response);
       for (const stream of [progress + failure, progress + success + failure, progress, progress + success + '{', '']) {
         assert.deepEqual(run(stream), [log, verdictLog]);
         assert.equal(fs.readFileSync(verdictLog, 'utf8'), '');
       }
-      assert.deepEqual(run(progress + failure, '1'), ['', log]);
-      assert.equal(fs.existsSync(verdictLog), false);
     } finally {
       fs.rmSync(tmp, { recursive: true, force: true });
     }

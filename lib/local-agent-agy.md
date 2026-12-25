@@ -43,4 +43,4 @@ agy -p "$LOCAL_PROMPT" --model "$AGY_REVIEW_MODEL" --output-format stream-json -
 
 `--print-timeout 30m` bounds the print session. A growing stdout log shows live events such as `init` and `step_update`; keep polling with the local CLI runner's `wait` until it reports an exit code. A log that stays empty suggests a startup stall; check stderr and the runner status.
 
-On exit, run the **agy post-launch** block in Step 2 of the local review loop. Step 3 parses the extracted response while diagnostics retain the raw stream.
+After a successful exit, Step 2 defers **agy post-launch** extraction until Step 3 verifies the tree. The verdict parser receives the extracted response and diagnostics retain the raw stream.
