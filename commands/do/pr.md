@@ -70,6 +70,8 @@ Now apply the lifecycle's check 2 (the local phase already finished on this HEAD
 
 Follow the target repository's declared local gate before each push: lint/format checks, fast structural invariants and focused tests for changed behavior. Broad transitive validation (full server, browser, database, build or smoke suites) is opt-in unless the repository requires it locally. Batch bounded review corrections before rerunning the affected focused checks. Report exactly what ran and what is left to hosted CI: a focused pass is not full-suite proof and must not be reported as one. Required hosted checks, configured reviews and the repository's merge safety gates still apply.
 
+For native Xcode validation on macOS, use `~/.claude/lib/native-xcode.md` for the shared host lane, bounded compiler work, and simulator ownership. Keep the declared project gate and all required platform results intact.
+
 ## Local Code Review (REQUIRED GATE)
 
 This gate is required whenever the lifecycle checks did not skip it.

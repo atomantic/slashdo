@@ -77,6 +77,8 @@ merge-gate.md
 model-tiers.md
 multi-reviewer-loop.md
 multi-reviewer-parallel.md
+native-xcode.md
+native-xcode.sh
 next-cleanup.md
 next-github.md
 next-gitlab.md

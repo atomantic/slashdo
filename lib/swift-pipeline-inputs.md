@@ -42,24 +42,24 @@ Prefer documented `Makefile` or `fastlane/Fastfile` lanes when they already cove
 
 | Platform | Build destination | Test destination |
 |---|---|---|
-| iOS | `generic/platform=iOS Simulator` | `platform=iOS Simulator,name={SIM_DEST}` |
+| iOS | `generic/platform=iOS Simulator` | `platform=iOS Simulator,id={SIM_DEST}` |
 | macOS | `platform=macOS` | `platform=macOS` |
 | watchOS | `generic/platform=watchOS Simulator` | — |
 | tvOS | `generic/platform=tvOS Simulator` | — |
 | visionOS | `generic/platform=visionOS Simulator` | — |
 
-Each command has the shape `xcodebuild -scheme {SCHEME} -destination "<destination>" build` (or `test`). When `PLATFORMS` contains iOS, find an installed simulator rather than assuming a device name. This prints a `name,OS=version` value; record it as `SIM_DEST` and write it literally into the commands, because a shell variable does not survive into the next command:
+Each native command uses the shared lane in [lib/native-xcode.md](./native-xcode.md), e.g. `bash ~/.claude/lib/native-xcode.sh -scheme {SCHEME} -destination "<destination>" build` (or `test`), with a worktree-local `-derivedDataPath`. When `PLATFORMS` contains iOS, find an installed simulator rather than assuming a device name. Prefer the already-booted eligible device; otherwise choose one available device. Print its UDID, record it as `SIM_DEST`, and write it literally into the test command because a shell variable does not survive into the next command:
 
 ```bash
 xcrun simctl list devices available -j | python3 -c "
 import json, sys
 devices = json.load(sys.stdin)['devices']
-for runtime in sorted(devices.keys(), reverse=True):
-    for device in devices[runtime]:
-        if device['isAvailable'] and 'iPhone' in device['name']:
-            version = runtime.rsplit('iOS-', 1)[-1].replace('-', '.')
-            print(f\"{device['name']},OS={version}\")
-            sys.exit(0)
+eligible = [d for runtime in sorted(devices.keys(), reverse=True)
+            for d in devices[runtime]
+            if d.get('isAvailable') and 'iPhone' in d['name'] and d.get('state') in ('Booted', 'Shutdown')]
+if eligible:
+    print(next((d for d in eligible if d['state'] == 'Booted'), eligible[0])['udid'])
+    sys.exit(0)
 sys.exit('no available iPhone simulator')
 "
 ```
