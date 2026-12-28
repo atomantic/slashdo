@@ -34,7 +34,7 @@ while True:
 `);
   }
   executable('xcrun', `#!/usr/bin/env python3
-import json, os, sys
+import json, os, sys, time
 from pathlib import Path
 s = Path(os.environ['STATE_FILE']); args = sys.argv[1:]
 with open(os.environ['LOG'], 'a') as f: f.write(json.dumps(['simctl', *args]) + '\\n')
@@ -45,6 +45,10 @@ elif args[1] == 'boot':
     assert args[2] == '${SIM}' and s.read_text() == 'Shutdown'
     if os.environ['BOOT_FAILS'] == '1': sys.exit(1)
     s.write_text('Booted')
+    if os.environ.get('HOLD_BOOT'):
+        with open(os.environ['LOG'], 'a') as f: f.write(json.dumps(['boot-pending']) + '\\n')
+        limit = time.monotonic() + 10
+        while not Path(os.environ['HOLD_BOOT']).exists() and time.monotonic() < limit: time.sleep(.02)
 elif args[1] == 'bootstatus': assert args[2] == '${SIM}' and s.read_text() == 'Booted'
 elif args[1] == 'shutdown':
     assert args[2] == '${SIM}' and s.read_text() == 'Booted'; s.write_text('Shutdown')
@@ -58,7 +62,7 @@ def event(*args):
     with open(os.environ['LOG'], 'a') as f: f.write(json.dumps(args) + '\\n')
 def terminate(signum, frame):
     event('cancelled', name); sys.exit(143)
-signal.signal(signal.SIGTERM, terminate)
+signal.signal(signal.SIGTERM, signal.SIG_IGN if os.environ.get('IGNORE_TERM') else terminate)
 event('start', name, *sys.argv[1:])
 if os.environ.get('HOLD_FILE'):
     limit = time.monotonic() + 10
@@ -174,3 +178,89 @@ test('forced parent loss retains inherited lane descriptor until its own child e
   assert.equal(results[0].signal, 'SIGKILL'); assert.equal(results[1].code, 0);
   assert.deepEqual(f.events().map(e => e.slice(0, 2)), [['start', 'first'], ['end', 'first'], ['start', 'second'], ['end', 'second']]);
 });
+
+test('action parsing consumes option values and preserves discovery/default build semantics', async t => {
+  const f = fixture(t);
+  for (const [args, name, expected] of [
+    [['-project', 'test', '-scheme', 'clean', '-configuration', 'test'], 'default', ['-jobs', '4']],
+    [['-scheme', 'test', '-configuration', 'clean', 'build'], 'compile', ['-jobs', '4']],
+    [['-list', '-project', 'test'], 'discovery', []],
+    [['-showBuildSettings', '-scheme', 'clean'], 'settings', []],
+    [['-scheme', 'test', '-configuration', 'build', 'test', '-destination', 'platform=macOS'], 'actualtest', ['-jobs', '4', '-parallel-testing-enabled', 'NO']],
+  ]) {
+    const r = await f.run(args, { JOB_NAME: name }).done;
+    assert.equal(r.code, 0, r.stderr);
+    assert.deepEqual(f.events().find(e => e[0] === 'start' && e[1] === name), ['start', name, ...args, ...expected]);
+  }
+  const bad = await f.run(['-unknown-option', 'test'], { JOB_NAME: 'invalid' }).done;
+  assert.equal(bad.code, 64); assert.match(bad.stderr, /cannot safely classify action/);
+  assert.ok(!f.events().some(e => e[1] === 'invalid' || e[0] === 'simctl'));
+});
+
+test('cancellation during boot does not shut down an uncertain simulator or run Xcode', async t => {
+  const f = fixture(t);
+  const a = f.run(simulatorTest, { HOLD_BOOT: join(f.root, 'never-boot') });
+  await f.until(events => events.some(e => e[0] === 'boot-pending'));
+  a.proc.kill('SIGTERM');
+  const r = await a.done;
+  assert.equal(r.code, 143, r.stderr);
+  assert.ok(!f.events().some(e => e[2] === 'shutdown' || e[0] === 'start'));
+  assert.equal(f.state(), 'Booted'); // deliberate: successful boot exit was never confirmed
+  assert.equal((await f.run(['build'], { JOB_NAME: 'next' }).done).code, 0);
+});
+
+test('a TERM-ignoring child retains the lane until it exits, then cleanup precedes another build', async t => {
+  const f = fixture(t);
+  const release = join(f.root, 'release-child');
+  const a = f.run(simulatorTest, { JOB_NAME: 'first', HOLD_FILE: release, IGNORE_TERM: '1' });
+  await f.until(e => e.some(x => x[0] === 'start' && x[1] === 'first'));
+  a.proc.kill('SIGTERM');
+  const b = f.run(['build'], { JOB_NAME: 'next' });
+  await delay(180);
+  assert.ok(!f.events().some(e => e[1] === 'next' || e[2] === 'shutdown'));
+  writeFileSync(release, '');
+  const results = await Promise.all([a.done, b.done]);
+  assert.deepEqual(results.map(r => r.code), [143, 0]);
+  assert.ok(f.events().findIndex(e => e[2] === 'shutdown') < f.events().findIndex(e => e[0] === 'start' && e[1] === 'next'));
+  assert.equal(f.state(), 'Shutdown');
+});
+
+// Test installation (not just source syntax) for the different layout roots.
+for (const envName of ['claude', 'opencode', 'codex']) {
+  test(`${envName}: native gate docs and shell wrapper resolve to installed copies`, t => {
+    const { ENVIRONMENTS } = require('../src/environments');
+    const { install } = require('../src/installer');
+    const { getTargetFilename } = require('../src/transformer');
+    const real = ENVIRONMENTS[envName];
+    const root = mkdtempSync(join(tmpdir(), 'slashdo-native-install-'));
+    t.after(() => rmSync(root, { recursive: true, force: true }));
+    const env = {
+      ...real,
+      commandsDir: join(root, 'commands'), libDir: real.libDir ? join(root, 'lib') : null,
+      hooksDir: null, settingsFile: join(root, 'settings.json'),
+      versionFile: join(root, 'version'), configFile: join(root, 'config.json'),
+      claudeRootPath: null, claudeRootPathPrefix: null,
+      libPathPrefix: envName === 'claude' ? '~/.claude/lib/' : real.libPathPrefix,
+    };
+    install({ env, packageDir: resolve(__dirname, '..'), filterNames: ['next', 'pr', 'better-swift'], dryRun: false });
+    for (const cmd of ['next', 'pr', 'better-swift']) {
+      const command = join(env.commandsDir, getTargetFilename(`do/${cmd}.md`, env));
+      const skill = require('node:path').dirname(command);
+      const docsDir = env.libDir ?? join(skill, 'lib');
+      const docPath = join(docsDir, 'native-xcode.md');
+      const helper = join(docsDir, 'native-xcode.sh');
+      assert.equal(readFileSync(helper, 'utf8'), readFileSync(WRAPPER, 'utf8'));
+      const doc = readFileSync(docPath, 'utf8');
+      if (envName === 'codex') {
+        assert.match(doc, new RegExp(`~/.codex/skills/do-${cmd}/lib/native-xcode\\.sh`));
+        const content = cmd === 'better-swift' ? readFileSync(join(docsDir, 'swift-pipeline-inputs.md'), 'utf8') : readFileSync(command, 'utf8');
+        assert.match(content, /(?:lib\/|\.\/)native-xcode\.md/);
+      } else {
+        const content = cmd === 'better-swift' ? readFileSync(join(docsDir, 'swift-pipeline-inputs.md'), 'utf8') : readFileSync(command, 'utf8');
+        if (cmd !== 'better-swift') assert.ok(content.includes(`${env.libPathPrefix}native-xcode.md`));
+        assert.ok(doc.includes(`${env.libPathPrefix}native-xcode.sh`));
+      }
+      assert.ok(!readFileSync(command, 'utf8').includes('../../lib/native-xcode.md'));
+    }
+  });
+}

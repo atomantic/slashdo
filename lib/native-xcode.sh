@@ -76,7 +76,7 @@ while [[ $i -lt ${#args[@]} ]]; do
     case "${args[$i]}" in
         build|build-for-testing|archive|analyze) build=1 ;;
         test|test-without-building) build=1; test_run=1 ;;
-        -list|-showBuildSettings|-showdestinations|-showTestPlans|-version|-showsdks|-help|-exportArchive|-resolvePackageDependencies|-create-xcframework|-exportNotarizedApp|clean) non_build=1 ;;
+        -list|-showBuildSettings|-showdestinations|-showTestPlans|-version|-showsdks|-help|-exportArchive|-resolvePackageDependencies|-create-xcframework|-exportNotarizedApp|-exportLocalizations|-importLocalizations|-showBuildSettingsForIndex|clean) non_build=1 ;;
         -jobs|-parallel-testing-enabled|-destination)
             opt=${args[$i]}
             i=$((i+1))
@@ -90,7 +90,33 @@ while [[ $i -lt ${#args[@]} ]]; do
                     parallel_index=$i ;;
                 -destination) destinations+=("${args[$i]}") ;;
             esac ;;
+        # xcodebuild actions are standalone positional tokens. In particular a
+        # scheme, configuration or path may itself be named test/clean/build.
+        # Consume documented value options before considering the next token.
+        -project|-workspace|-scheme|-target|-configuration|-sdk|-arch|-toolchain|\
+        -destination-timeout|-derivedDataPath|-resultBundlePath|-resultBundleVersion|-resultStreamPath|\
+        -archivePath|-exportPath|-exportOptionsPlist|-xcconfig|-testPlan|-only-testing|-skip-testing|\
+        -testLanguage|-testRegion|-test-iterations|-test-repetition-relaunch-enabled|-test-timeouts-enabled|\
+        -default-test-execution-time-allowance|-maximum-test-execution-time-allowance|\
+        -parallel-testing-worker-count|-maximum-parallel-testing-workers|\
+        -maximum-concurrent-test-device-destinations|-maximum-concurrent-test-simulator-destinations|\
+        -enableCodeCoverage|-enableAddressSanitizer|-enableThreadSanitizer|-enableUndefinedBehaviorSanitizer|\
+        -clonedSourcePackagesDirPath|-packageCachePath|-localizationPath|-exportLanguage|\
+        -authenticationKeyPath|-authenticationKeyID|-authenticationKeyIssuerID|-scmProvider|\
+        -packageAuthorizationProvider|-collect-test-diagnostics|-testProductsPath|-xctestrun)
+            opt=${args[$i]}
+            i=$((i+1))
+            [[ $i -lt ${#args[@]} && ${args[$i]} != -* ]] || fail "Missing argument for $opt." ;;
+        -quiet|-verbose|-json|-alltargets|-allowProvisioningUpdates|-allowProvisioningDeviceRegistration|\
+        -skipUnavailableActions|-skipMacroValidation|-skipPackagePluginValidation|\
+        -disableAutomaticPackageResolution|-onlyUsePackageVersionsFromResolvedFile|\
+        -skipPackageUpdates|-disablePackageRepositoryCache|-retry-tests-on-failure|-run-tests-until-failure|\
+        -disable-concurrent-testing|-dry-run)
+            : ;;
+        -only-testing:*|-skip-testing:*|-only-test-configuration:*|-skip-test-configuration:*) : ;;
         -jobs=*|-parallel-testing-enabled=*|-destination=*) fail 'Use separate option and value arguments for -jobs, -parallel-testing-enabled and -destination.' ;;
+        *=*) : ;; # Xcode build setting or user default, always one token.
+        -*) fail "Unrecognized Xcode option ${args[$i]}; cannot safely classify action. Update the native lane parser before using it." ;;
     esac
     i=$((i+1))
 done

@@ -351,7 +351,7 @@ Skip unless `--plan` is set. Before touching code:
 
 Write the code, tests and docs the item requires, following the target repo's own conventions (`CLAUDE.md`, `AGENTS.md`, `CONTRIBUTING`). Run focused tests for the changed behavior as you go. Validation before a push follows `/do:pr`'s "Local validation policy", which Phase 6 applies: the repo's documented pre-push command when it has one, and its broad suites (full, browser, database, boot-smoke) only when that policy asks for them.
 
-**Native Xcode validation on macOS:** read [lib/native-xcode.md](../../lib/native-xcode.md) before running a Swift/iOS/macOS build or test. Every swarm worker and local review follow-up shares the native lane; leave independent code work running while a build queues. Do not bypass the lane with a raw `xcodebuild` or boot extra simulators to avoid waiting.
+**Native Xcode validation on macOS:** read `~/.claude/lib/native-xcode.md` before running a Swift/iOS/macOS build or test. Every swarm worker and local review follow-up shares the native lane; leave independent code work running while a build queues. Do not bypass the lane with a raw `xcodebuild` or boot extra simulators to avoid waiting.
 
 **Claimed an `epic-wrapup` epic** (Phase 1 step 3)? The work unit is the epic's own remaining wrap-up tasks. Do them, then **tick the corresponding `- [ ]` boxes in the epic body** with `issue_body --set "$ISSUE_NUM" <updated-body>`. The Phase 6 PR's `Closes #<epic>` closes it on merge.
 
