@@ -62,6 +62,7 @@ epic-children.md
 finding-disposition.md
 fix-regression-guard.md
 gh-host.md
+github-no-pr-ci.sh
 host-github.md
 host-gitlab.md
 host-reviewer-loop.md
