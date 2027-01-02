@@ -178,3 +178,12 @@ test('swarm workers open draft PRs that only the orchestrator marks ready', () =
   assert.match(pr, /add `--draft` when `DRAFT=true`/);
   assert.match(merge, /gh pr ready <PR>/);
 });
+
+test('swarm stops merging on a default branch it broke, and continues a cut-off agent before rebuilding its state', () => {
+  const swarm = read(path.join(lib, 'next-swarm.md'));
+  const [merging, closing] = swarm.split('### Swarm Phase C')[1].split('### Swarm Phase D');
+  assert.match(merging, /`gh run list --branch <default> --event push --status completed [^`]+`, GitLab `glab ci list --ref <default> [^`]+`/);
+  assert.match(merging, /on a commit that contains a merge of this batch, \*\*stop merging\*\*/);
+  assert.ok(closing.indexOf('Continue the same agent first') < closing.indexOf('tracker state, not its last words'));
+  assert.match(closing, /never while the limit still holds/);
+});
